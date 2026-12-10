@@ -385,7 +385,6 @@
     let selectedToy = null;
     let showHitboxes = false;
 
-    // 提前声明长按蓄力状态，避免 initScene -> clearHoldState 触发 TDZ 报错
     let holdTargetToy = null;
     let holdStartTime = 0;
     let holdProgress = 0;
@@ -575,10 +574,10 @@
     }
 
     // =========================================================
-    // 4. 长按 3 秒碎裂分裂（10px 原地蓄力容差）+ 防卡死指针控制
+    // 4. 长按碎裂分裂（已加快至 2100ms，10px 原地蓄力容差）
     // =========================================================
-    const LONG_PRESS_MS = 3000;
-    const HOLD_TOLERANCE_PX = 10;
+    const LONG_PRESS_MS = 2100;
+    const HOLD_TOLERANCE_PX = 20;
     const MAX_TOYS = 18;
 
     let activePointerId = null;
@@ -609,7 +608,6 @@
           x: (Math.random() - 0.5) * 2.5,
           y: -4.2
         });
-        showToast('爱心已经是最小号啦');
         return;
       }
 
@@ -632,7 +630,6 @@
         Body.setAngularVelocity(c2.body, 0.07);
         c1.squishVel += 0.14 * SQUISH_BOOST;
         c2.squishVel += 0.14 * SQUISH_BOOST;
-        showToast('玩偶碎裂成两只螃蟹！');
         return;
       }
 
@@ -660,7 +657,6 @@
         h1.squishVel += 0.14 * SQUISH_BOOST;
         h2.squishVel += 0.14 * SQUISH_BOOST;
         h3.squishVel += 0.14 * SQUISH_BOOST;
-        showToast('螃蟹碎裂成三颗爱心！');
       }
     }
 
