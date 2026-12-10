@@ -177,7 +177,7 @@
   </div>
 
   <script>
-    const { Engine, World, Bodies, Body, Composite, Events, Query, Sleeping } = Matter;
+    const { Engine, World, Bodies, Body, Events, Query } = Matter;
 
     const canvas = document.getElementById('world-canvas');
     const ctx = canvas.getContext('2d');
@@ -221,30 +221,26 @@
     function buildWalls() {
       if (walls.length) World.remove(world, walls);
       const t = 120;
-      const floorOffset = 104; // 给底部按钮留出空间
+      const floorOffset = 104;
       walls = [
-        // 地板
         Bodies.rectangle(width / 2, height - floorOffset + t / 2, width + t * 2, t, {
           isStatic: true,
           friction: 0.75,
           restitution: 0.15,
           label: 'wall'
         }),
-        // 天花板
         Bodies.rectangle(width / 2, -t / 2, width + t * 2, t, {
           isStatic: true,
           friction: 0.5,
           restitution: 0.2,
           label: 'wall'
         }),
-        // 左墙
         Bodies.rectangle(-t / 2, height / 2, t, height + t * 2, {
           isStatic: true,
           friction: 0.65,
           restitution: 0.2,
           label: 'wall'
         }),
-        // 右墙
         Bodies.rectangle(width + t / 2, height / 2, t, height + t * 2, {
           isStatic: true,
           friction: 0.65,
@@ -262,8 +258,8 @@
     });
 
     // =========================================================
-    // 1. 预渲染三款高精细度毛绒贴图（对应你提供的三张新图）
-    //    尺寸比例严格满足：玩偶 (1.50x) > 螃蟹 (0.88x) > 爱心 (0.42x)
+    // 1. 加载同目录外部图片（crab.png / heart.png / doll.png）
+    //    并保留离屏画布兜底，防止未加载完成或路径缺失时白框/破图
     // =========================================================
     function createOffscreenSprite(size, drawFn) {
       const c = document.createElement('canvas');
@@ -274,7 +270,6 @@
       return c;
     }
 
-    // 工具：绘制毛绒噪点/绒毛边缘质感
     function addPlushGrain(g, cx, cy, r, alpha = 0.06) {
       g.save();
       for (let i = 0; i < 420; i++) {
@@ -288,20 +283,15 @@
       g.restore();
     }
 
-    // 贴图 A：胖乎乎深灰四腿螃蟹 (图一)
-    const crabSprite = createOffscreenSprite(360, (g, s) => {
+    const crabFallback = createOffscreenSprite(360, (g, s) => {
       const cx = s / 2;
       const cy = s / 2 + 6;
-
-      // 后侧两条小短腿
       g.fillStyle = '#4c4e50';
       [cx - 115, cx + 115].forEach(lx => {
         g.beginPath();
         g.roundRect(lx - 18, cy + 28, 36, 56, 16);
         g.fill();
       });
-
-      // 胖圆蟹壳主体
       const bodyGrad = g.createRadialGradient(cx - 25, cy - 45, 20, cx, cy, 145);
       bodyGrad.addColorStop(0, '#787a7d');
       bodyGrad.addColorStop(0.55, '#5d5f62');
@@ -310,58 +300,24 @@
       g.beginPath();
       g.ellipse(cx, cy - 4, 134, 96, 0, 0, Math.PI * 2);
       g.fill();
-
-      // 蟹壳顶部缝线与中缝线
-      g.strokeStyle = 'rgba(32, 33, 35, 0.42)';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(cx - 122, cy - 38);
-      g.quadraticCurveTo(cx, cy - 52, cx + 122, cy - 38);
-      g.stroke();
-
-      g.beginPath();
-      g.moveTo(cx, cy - 45);
-      g.lineTo(cx, cy + 56);
-      g.stroke();
-
-      g.beginPath();
-      g.moveTo(cx - 95, cy + 52);
-      g.quadraticCurveTo(cx, cy + 62, cx + 95, cy + 52);
-      g.stroke();
-
       addPlushGrain(g, cx, cy - 4, 125, 0.07);
-
-      // 前侧两条粗短腿
-      [cx - 88, cx + 88].forEach((lx, idx) => {
-        const legGrad = g.createLinearGradient(lx - 20, cy + 20, lx + 20, cy + 92);
-        legGrad.addColorStop(0, '#66686b');
-        legGrad.addColorStop(1, '#484a4d');
-        g.fillStyle = legGrad;
+      [cx - 88, cx + 88].forEach(lx => {
+        g.fillStyle = '#585a5d';
         g.beginPath();
         g.roundRect(lx - 22, cy + 24, 44, 68, 18);
         g.fill();
-        g.strokeStyle = 'rgba(30,30,32,0.35)';
-        g.lineWidth = 2;
-        g.stroke();
       });
-
-      // 两只圆白刺绣眼睛
       [cx - 44, cx + 44].forEach(ex => {
         g.fillStyle = '#f3f4f6';
         g.beginPath();
         g.arc(ex, cy + 6, 17, 0, Math.PI * 2);
         g.fill();
-        g.strokeStyle = '#d1d5db';
-        g.lineWidth = 2.5;
-        g.stroke();
       });
     });
 
-    // 贴图 B：红粉双层毛绒爱心 (图二)
-    const heartSprite = createOffscreenSprite(320, (g, s) => {
+    const heartFallback = createOffscreenSprite(320, (g, s) => {
       const cx = s / 2;
       const cy = s / 2 + 12;
-
       function traceHeart(ctx2, x, y, scale) {
         ctx2.beginPath();
         ctx2.moveTo(x, y + 72 * scale);
@@ -369,8 +325,6 @@
         ctx2.bezierCurveTo(x + 115 * scale, y - 115 * scale, x + 135 * scale, y - 5 * scale, x, y + 72 * scale);
         ctx2.closePath();
       }
-
-      // 外层红色毛绒大爱心
       const outerGrad = g.createRadialGradient(cx - 25, cy - 35, 15, cx, cy, 145);
       outerGrad.addColorStop(0, '#e65549');
       outerGrad.addColorStop(0.6, '#cf3e33');
@@ -378,260 +332,79 @@
       g.fillStyle = outerGrad;
       traceHeart(g, cx, cy, 1.38);
       g.fill();
-
-      // 边缘锁边缝线感
-      g.strokeStyle = 'rgba(130, 26, 20, 0.45)';
-      g.lineWidth = 4;
-      traceHeart(g, cx, cy, 1.32);
-      g.stroke();
-
-      // 顶部中缝凹陷阴影
-      g.strokeStyle = 'rgba(110, 20, 15, 0.32)';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(cx, cy - 66);
-      g.lineTo(cx, cy - 26);
-      g.stroke();
-
       addPlushGrain(g, cx, cy - 10, 120, 0.06);
-
-      // 中央浅粉色小爱心贴布
       g.fillStyle = '#f5c7cc';
       traceHeart(g, cx, cy + 6, 0.56);
       g.fill();
-
-      g.strokeStyle = '#fae1e4';
-      g.lineWidth = 3;
-      traceHeart(g, cx, cy + 6, 0.56);
-      g.stroke();
     });
 
-    // 贴图 C：白卷毛黑红猫耳黑框眼镜深蓝紫斗篷玩偶 (图三)
-    const dollSprite = createOffscreenSprite(440, (g, s) => {
+    const dollFallback = createOffscreenSprite(440, (g, s) => {
       const cx = s / 2;
-
-      // 1. 黑红猫耳
-      function drawCatEar(side) {
-        g.save();
-        g.translate(cx + side * 74, 86);
-        g.rotate(side * 0.28);
-        // 黑色外耳
-        g.fillStyle = '#1b1b1e';
-        g.beginPath();
-        g.moveTo(-36, 36);
-        g.quadraticCurveTo(-18, -46, 0, -54);
-        g.quadraticCurveTo(18, -46, 36, 36);
-        g.closePath();
-        g.fill();
-        // 红色内耳
-        g.fillStyle = '#b91c2c';
-        g.beginPath();
-        g.moveTo(-20, 26);
-        g.quadraticCurveTo(-8, -26, 0, -32);
-        g.quadraticCurveTo(8, -26, 20, 26);
-        g.closePath();
-        g.fill();
-        g.restore();
-      }
-      drawCatEar(-1);
-      drawCatEar(1);
-
-      // 2. 白色蓬松卷发后层
       g.fillStyle = '#f4f4f6';
-      const hairPuffs = [
-        [cx - 88, 145, 36], [cx + 88, 145, 36],
-        [cx - 98, 182, 32], [cx + 98, 182, 32],
-        [cx - 62, 108, 42], [cx + 62, 108, 42],
-        [cx, 96, 46]
-      ];
-      hairPuffs.forEach(([hx, hy, hr]) => {
-        g.beginPath();
-        g.arc(hx, hy, hr, 0, Math.PI * 2);
-        g.fill();
-      });
-
-      // 3. 脚丫与深色短裤
-      g.fillStyle = '#f2d5ce';
       g.beginPath();
-      g.roundRect(cx - 46, 368, 36, 36, 16);
-      g.roundRect(cx + 10, 368, 36, 36, 16);
+      g.arc(cx, 150, 82, 0, Math.PI * 2);
       g.fill();
-
-      g.fillStyle = '#25262e';
-      g.beginPath();
-      g.roundRect(cx - 56, 324, 52, 54, 10);
-      g.roundRect(cx + 4, 324, 52, 54, 10);
-      g.fill();
-
-      // 4. 紫色马甲内搭
-      g.fillStyle = '#4e2f7f';
-      g.beginPath();
-      g.roundRect(cx - 54, 240, 108, 92, 14);
-      g.fill();
-
-      // 5. 深蓝紫色毛绒白边斗篷
       g.fillStyle = '#32307a';
       g.beginPath();
-      g.moveTo(cx - 58, 244);
-      g.quadraticCurveTo(cx - 118, 282, cx - 114, 322);
-      g.quadraticCurveTo(cx - 65, 344, cx - 22, 324);
-      g.lineTo(cx - 18, 246);
-      g.closePath();
+      g.roundRect(cx - 86, 236, 172, 118, 28);
       g.fill();
-
-      g.beginPath();
-      g.moveTo(cx + 58, 244);
-      g.quadraticCurveTo(cx + 118, 282, cx + 114, 322);
-      g.quadraticCurveTo(cx + 65, 344, cx + 22, 324);
-      g.lineTo(cx + 18, 246);
-      g.closePath();
-      g.fill();
-
-      // 斗篷上的浅紫星芒刺绣
-      g.fillStyle = '#b9a8e8';
-      [cx - 78, cx + 78].forEach(sx => {
-        g.beginPath();
-        g.arc(sx, 296, 5, 0, Math.PI * 2);
-        g.fill();
-      });
-
-      // 斗篷白色毛绒领圈与下摆白毛边
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 14;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(cx - 56, 246);
-      g.quadraticCurveTo(cx - 114, 286, cx - 110, 320);
-      g.quadraticCurveTo(cx - 66, 338, cx - 24, 320);
-      g.moveTo(cx + 56, 246);
-      g.quadraticCurveTo(cx + 114, 286, cx + 110, 320);
-      g.quadraticCurveTo(cx + 66, 338, cx + 24, 320);
-      g.stroke();
-
-      g.lineWidth = 16;
-      g.beginPath();
-      g.moveTo(cx - 54, 244);
-      g.quadraticCurveTo(cx, 262, cx + 54, 244);
-      g.stroke();
-
-      // 6. 圆润棉花娃娃脸蛋与小耳朵
       g.fillStyle = '#f8e2dc';
       g.beginPath();
-      g.arc(cx - 76, 192, 15, 0, Math.PI * 2);
-      g.arc(cx + 76, 192, 15, 0, Math.PI * 2);
+      g.ellipse(cx, 184, 72, 62, 0, 0, Math.PI * 2);
       g.fill();
-
-      const faceGrad = g.createRadialGradient(cx, 178, 18, cx, 186, 84);
-      faceGrad.addColorStop(0, '#fff0ec');
-      faceGrad.addColorStop(1, '#f4d7cf');
-      g.fillStyle = faceGrad;
-      g.beginPath();
-      g.ellipse(cx, 184, 76, 66, 0, 0, Math.PI * 2);
-      g.fill();
-
-      // 腮红
-      g.fillStyle = 'rgba(244, 143, 152, 0.42)';
-      g.beginPath();
-      g.ellipse(cx - 46, 206, 15, 9, 0, 0, Math.PI * 2);
-      g.ellipse(cx + 46, 206, 15, 9, 0, 0, Math.PI * 2);
-      g.fill();
-
-      // 蓝色大眼睛
-      [cx - 34, cx + 34].forEach(ex => {
-        g.fillStyle = '#1d6fa5';
-        g.beginPath();
-        g.arc(ex, 192, 15, 0, Math.PI * 2);
-        g.fill();
-
-        g.fillStyle = '#38a3d1';
-        g.beginPath();
-        g.arc(ex, 194, 10, 0, Math.PI * 2);
-        g.fill();
-
-        // 高光
-        g.fillStyle = '#ffffff';
-        g.beginPath();
-        g.arc(ex - 5, 186, 4.5, 0, Math.PI * 2);
-        g.fill();
-      });
-
-      // 猫咪小嘴巴
-      g.strokeStyle = '#a35d5d';
-      g.lineWidth = 2.6;
-      g.beginPath();
-      g.moveTo(cx - 8, 214);
-      g.quadraticCurveTo(cx - 4, 218, cx, 214);
-      g.quadraticCurveTo(cx + 4, 218, cx + 8, 214);
-      g.stroke();
-
-      // 7. 白色蓬松刘海
-      g.fillStyle = '#fbfbfc';
-      g.beginPath();
-      g.moveTo(cx - 78, 168);
-      g.quadraticCurveTo(cx - 65, 112, cx, 110);
-      g.quadraticCurveTo(cx + 65, 112, cx + 78, 168);
-      g.quadraticCurveTo(cx + 45, 146, cx + 26, 174);
-      g.quadraticCurveTo(cx + 8, 146, cx - 6, 176);
-      g.quadraticCurveTo(cx - 28, 148, cx - 50, 172);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = '#e5e7eb';
-      g.lineWidth = 2;
-      g.stroke();
-
-      // 8. 半框黑边眼镜
-      g.strokeStyle = '#18181b';
-      g.lineWidth = 5.5;
-      g.beginPath();
-      g.moveTo(cx - 72, 174);
-      g.lineTo(cx - 10, 174);
-      g.moveTo(cx + 10, 174);
-      g.lineTo(cx + 72, 174);
-      g.moveTo(cx - 10, 176);
-      g.quadraticCurveTo(cx, 171, cx + 10, 176);
-      g.stroke();
-
-      // 镜框外侧竖边与透明下框
-      g.lineWidth = 4;
-      g.beginPath();
-      g.moveTo(cx - 68, 174);
-      g.lineTo(cx - 66, 200);
-      g.moveTo(cx + 68, 174);
-      g.lineTo(cx + 66, 200);
-      g.stroke();
-
-      g.strokeStyle = 'rgba(24, 24, 27, 0.32)';
-      g.lineWidth = 1.6;
-      g.strokeRect(cx - 66, 174, 54, 36);
-      g.strokeRect(cx + 12, 174, 54, 36);
-
-      addPlushGrain(g, cx, 210, 145, 0.045);
+      addPlushGrain(g, cx, 210, 140, 0.045);
     });
 
+    function loadExternalSprite(src, fallbackCanvas) {
+      const img = new Image();
+      img.ready = false;
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          img.ready = true;
+        }
+      };
+      img.onerror = () => {
+        img.ready = false;
+      };
+      // 加上轻量时间戳参数，便于更新仓库图片后及时刷新
+      img.src = `${src}?v=1`;
+      return { img, fallback: fallbackCanvas };
+    }
+
+    const sprites = {
+      crab: loadExternalSprite('./crab.png', crabFallback),
+      heart: loadExternalSprite('./heart.png', heartFallback),
+      doll: loadExternalSprite('./doll.png', dollFallback)
+    };
+
+    function getDrawable(type) {
+      const entry = sprites[type];
+      if (entry && entry.img && entry.img.ready) {
+        return entry.img;
+      }
+      return entry ? entry.fallback : dollFallback;
+    }
+
     // =========================================================
-    // 2. 创建三款多部件复合刚体（严格对应比例 1.50 : 0.88 : 0.42）
+    // 2. 三款多部件复合刚体（玩偶 1.50x > 螃蟹 0.88x > 爱心 0.42x）
     // =========================================================
     const toys = [];
     let selectedToy = null;
     let showHitboxes = false;
 
-    // 基准参考尺寸（适配手机屏幕宽度）
     const baseUnit = Math.min(Math.max(width * 0.22, 76), 102);
 
     function createToy(type, x, y) {
       let body;
-      let renderW, renderH, sprite, offsetY = 0;
+      let renderW, renderH, offsetY = 0;
 
       if (type === 'doll') {
-        // 1.50x 最大号猫耳玩偶
         const s = (baseUnit * 1.50) / 100;
         const headR = 46 * s;
         const torsoW = 86 * s;
         const torsoH = 74 * s;
 
-        const headPart = Bodies.circle(x, y - 34 * s, headR, {
-          label: 'part'
-        });
+        const headPart = Bodies.circle(x, y - 34 * s, headR, { label: 'part' });
         const torsoPart = Bodies.rectangle(x, y + 32 * s, torsoW, torsoH, {
           chamfer: { radius: 22 * s },
           label: 'part'
@@ -647,10 +420,8 @@
 
         renderW = 166 * s;
         renderH = 166 * s;
-        sprite = dollSprite;
         offsetY = -4 * s;
       } else if (type === 'crab') {
-        // 0.88x 中号胖螃蟹
         const s = (baseUnit * 0.88) / 100;
         const shellW = 114 * s;
         const shellH = 72 * s;
@@ -680,10 +451,8 @@
 
         renderW = 148 * s;
         renderH = 148 * s;
-        sprite = crabSprite;
         offsetY = 0;
       } else {
-        // 0.42x 小号红粉爱心
         const s = (baseUnit * 0.42) / 100;
         const lobeR = 32 * s;
         const leftLobe = Bodies.circle(x - 24 * s, y - 14 * s, lobeR, { label: 'part' });
@@ -700,18 +469,15 @@
 
         renderW = 128 * s;
         renderH = 128 * s;
-        sprite = heartSprite;
         offsetY = 2 * s;
       }
 
       const toyObj = {
         type,
         body,
-        sprite,
         renderW,
         renderH,
         offsetY,
-        // 受压形变状态（世界垂直重力轴方向）
         squish: 0,
         squishVel: 0,
         targetLoad: 0
@@ -736,9 +502,9 @@
     initScene();
 
     // =========================================================
-    // 3. 碰撞冲击 + 堆叠受压（积压程度已整体提升 30% = 1.30x）
+    // 3. 碰撞冲击 + 堆叠受压（积压程度提升 30% = 1.30x）
     // =========================================================
-    const SQUISH_BOOST = 1.30; // 提高 30% 受压积压程度
+    const SQUISH_BOOST = 1.30;
 
     Events.on(engine, 'collisionStart', (event) => {
       for (const pair of event.pairs) {
@@ -757,12 +523,10 @@
     });
 
     function updateSquishPhysics() {
-      // 重置持续堆叠压载
       for (const t of toys) {
         t.targetLoad = 0;
       }
 
-      // 检测上方压载（只计算位于自己上方的接触物体）
       const pairs = engine.pairs.list;
       for (let i = 0; i < pairs.length; i++) {
         const pair = pairs[i];
@@ -781,7 +545,6 @@
         }
       }
 
-      // 弹簧阻尼更新每只玩偶的垂直受压量
       for (const t of toys) {
         const clampedTarget = Math.min(t.targetLoad, 0.28);
         const force = (clampedTarget - t.squish) * 0.16;
@@ -792,7 +555,7 @@
     }
 
     // =========================================================
-    // 4. 统一指针控制（彻底避免 MouseConstraint 卡死）
+    // 4. 统一指针控制（防卡死自定义弹簧牵引）
     // =========================================================
     let activePointerId = null;
     let draggedToy = null;
@@ -802,7 +565,6 @@
     let pointerMoved = false;
 
     function hitTestToy(x, y) {
-      // 倒序遍历（优先选中最上层渲染的玩偶）
       for (let i = toys.length - 1; i >= 0; i--) {
         const t = toys[i];
         const parts = t.body.parts.slice(1);
@@ -810,7 +572,6 @@
           return t;
         }
       }
-      // 容错半径（方便手机手指点中最小号爱心）
       let closest = null;
       let minDist = 42;
       for (let i = toys.length - 1; i >= 0; i--) {
@@ -841,7 +602,6 @@
       pointerDownPos = { x, y };
       pointerMoved = false;
 
-      // 记录抓握点相对刚体中心的局部偏移
       const dx = x - hit.body.position.x;
       const dy = y - hit.body.position.y;
       const cos = Math.cos(-hit.body.angle);
@@ -851,7 +611,6 @@
         y: dx * sin + dy * cos
       };
 
-      // 置顶渲染顺序
       const idx = toys.indexOf(hit);
       if (idx > -1) {
         toys.splice(idx, 1);
@@ -873,7 +632,6 @@
     function releasePointer(e) {
       if (e.pointerId !== activePointerId) return;
       if (draggedToy && !pointerMoved) {
-        // 短戳（点击）：触发可爱小跳动 + 轻微歪头 + 软弹
         Body.setVelocity(draggedToy.body, {
           x: (Math.random() - 0.5) * 2.2,
           y: -5.2
@@ -902,13 +660,11 @@
       const errX = pointerPos.x - worldGrabX;
       const errY = pointerPos.y - worldGrabY;
 
-      // 平滑速度牵引，避免瞬移穿墙或约束锁死
       const maxSpeed = 36;
       const vx = Math.max(-maxSpeed, Math.min(maxSpeed, errX * 0.28));
       const vy = Math.max(-maxSpeed, Math.min(maxSpeed, errY * 0.28));
       Body.setVelocity(b, { x: vx, y: vy });
 
-      // 钟摆力矩（抓取头顶或边缘时产生自然垂坠旋转）
       const armX = worldGrabX - b.position.x;
       const armY = worldGrabY - b.position.y;
       const torque = (armX * errY - armY * errX) * 0.000018;
@@ -916,7 +672,7 @@
     }
 
     // =========================================================
-    // 5. 手机陀螺仪倾斜重力（适配 GitHub Pages HTTPS 独立 Safari）
+    // 5. 手机陀螺仪倾斜重力
     // =========================================================
     const btnGyro = document.getElementById('btn-gyro');
     let gyroEnabled = false;
@@ -964,7 +720,7 @@
     });
 
     // =========================================================
-    // 6. 底部与顶部按钮交互
+    // 6. 按钮交互
     // =========================================================
     document.querySelectorAll('[data-spawn]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1016,7 +772,7 @@
     });
 
     // =========================================================
-    // 7. 渲染循环（世界垂直重力轴受压 -> 再旋转绘制，消除违和感）
+    // 7. 渲染循环（世界垂直重力轴受压 -> 再旋转绘制）
     // =========================================================
     function drawFloorShadow() {
       const floorY = height - 104;
@@ -1033,7 +789,6 @@
     }
 
     function render() {
-      // 平滑更新重力方向
       if (gyroEnabled) {
         world.gravity.x += (targetGravity.x - world.gravity.x) * 0.15;
         world.gravity.y += (targetGravity.y - world.gravity.y) * 0.15;
@@ -1046,7 +801,6 @@
       ctx.clearRect(0, 0, width, height);
       drawFloorShadow();
 
-      // 计算当前重力轴角度（默认向下为 0 偏转）
       const gravMag = Math.hypot(world.gravity.x, world.gravity.y);
       const gravAngle = gravMag > 0.05 ? Math.atan2(world.gravity.y, world.gravity.x) - Math.PI / 2 : 0;
 
@@ -1054,7 +808,6 @@
         const b = t.body;
         const pos = b.position;
 
-        // 落地软阴影
         const floorY = height - 104;
         const distToFloor = Math.max(0, floorY - pos.y);
         if (distToFloor < 220) {
@@ -1068,7 +821,6 @@
           ctx.restore();
         }
 
-        // 选中光晕提示
         if (t === selectedToy) {
           ctx.save();
           ctx.translate(pos.x, pos.y);
@@ -1081,9 +833,9 @@
           ctx.restore();
         }
 
-        // 关键：先移动到玩偶中心 -> 沿世界重力方向做受压缩放 -> 再旋转到玩偶自身姿态
         const scaleY = 1 - t.squish;
         const scaleX = 1 + t.squish * 0.62;
+        const drawable = getDrawable(t.type);
 
         ctx.save();
         ctx.translate(pos.x, pos.y);
@@ -1093,7 +845,7 @@
         ctx.rotate(b.angle);
 
         ctx.drawImage(
-          t.sprite,
+          drawable,
           -t.renderW / 2,
           -t.renderH / 2 + t.offsetY,
           t.renderW,
@@ -1101,7 +853,6 @@
         );
         ctx.restore();
 
-        // 碰撞轮廓线调试层
         if (showHitboxes) {
           ctx.save();
           ctx.strokeStyle = 'rgba(220, 38, 38, 0.78)';
