@@ -229,7 +229,7 @@
     }
 
     /* =========================================================
-       音频设置弹窗（背景音 & 音效音独立开关）
+       音频设置弹窗（背景音开关 + 音量滑块 & 音效音开关）
        ========================================================= */
     #audio-modal-backdrop {
       position: fixed;
@@ -249,7 +249,7 @@
     }
 
     .audio-modal {
-      width: min(310px, 86vw);
+      width: min(320px, 88vw);
       background: linear-gradient(165deg, rgba(28, 18, 48, 0.96), rgba(14, 10, 24, 0.96));
       border: 1px solid rgba(201, 142, 255, 0.36);
       border-radius: 20px;
@@ -288,10 +288,7 @@
       justify-content: center;
     }
 
-    .audio-toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .audio-section-box {
       padding: 11px 12px;
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.04);
@@ -299,14 +296,50 @@
       margin-bottom: 10px;
     }
 
-    .audio-toggle-row:last-child {
+    .audio-section-box:last-child {
       margin-bottom: 0;
+    }
+
+    .audio-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
     .audio-toggle-label {
       font-size: 13.5px;
       font-weight: 600;
       color: #f3e8ff;
+    }
+
+    .audio-slider-row {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(201, 142, 255, 0.12);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .audio-slider-caption {
+      font-size: 12px;
+      color: #d8b4fe;
+      white-space: nowrap;
+    }
+
+    #bgm-volume-slider {
+      flex: 1;
+      accent-color: #C98EFF;
+      height: 5px;
+      cursor: pointer;
+    }
+
+    #bgm-volume-value {
+      font-size: 12px;
+      font-weight: 600;
+      color: #e9d5ff;
+      min-width: 36px;
+      text-align: right;
     }
 
     .toggle-switch {
@@ -394,13 +427,22 @@
         <span id="audio-modal-title" class="audio-modal-title">声音设置</span>
         <button id="btn-close-audio-modal" aria-label="关闭">✕</button>
       </div>
-      <div class="audio-toggle-row">
-        <span class="audio-toggle-label">背景音</span>
-        <input id="toggle-bgm" class="toggle-switch" type="checkbox" checked />
+      <div class="audio-section-box">
+        <div class="audio-toggle-row">
+          <span class="audio-toggle-label">背景音</span>
+          <input id="toggle-bgm" class="toggle-switch" type="checkbox" checked />
+        </div>
+        <div class="audio-slider-row">
+          <span class="audio-slider-caption">音量</span>
+          <input id="bgm-volume-slider" type="range" min="0" max="100" value="36" />
+          <span id="bgm-volume-value">36%</span>
+        </div>
       </div>
-      <div class="audio-toggle-row">
-        <span class="audio-toggle-label">音效音</span>
-        <input id="toggle-sfx" class="toggle-switch" type="checkbox" checked />
+      <div class="audio-section-box">
+        <div class="audio-toggle-row">
+          <span class="audio-toggle-label">音效音</span>
+          <input id="toggle-sfx" class="toggle-switch" type="checkbox" checked />
+        </div>
       </div>
     </div>
   </div>
@@ -596,6 +638,8 @@
     const audioModalBackdrop = document.getElementById('audio-modal-backdrop');
     const btnCloseAudioModal = document.getElementById('btn-close-audio-modal');
     const toggleBgmEl = document.getElementById('toggle-bgm');
+    const bgmVolumeSlider = document.getElementById('bgm-volume-slider');
+    const bgmVolumeValueEl = document.getElementById('bgm-volume-value');
     const toggleSfxEl = document.getElementById('toggle-sfx');
 
     let toastTimer = null;
@@ -632,6 +676,21 @@
     let walls = [];
     const FLOOR_OFFSET = 32;
 
+    // 地板线 / 底部微光反馈状态
+    const floorFeedback = {
+      glow: 0,
+      rippleX: width * 0.5,
+      rippleProgress: 0,
+      rippleActive: false
+    };
+
+    function triggerFloorFeedback(x, intensity = 0.65) {
+      floorFeedback.glow = Math.min(1, Math.max(floorFeedback.glow, intensity));
+      floorFeedback.rippleX = Math.max(24, Math.min(width - 24, x));
+      floorFeedback.rippleProgress = 0.04;
+      floorFeedback.rippleActive = true;
+    }
+
     function buildWalls() {
       if (walls.length) World.remove(world, walls);
       const t = 120;
@@ -640,7 +699,7 @@
           isStatic: true,
           friction: 0.75,
           restitution: 0.15,
-          label: 'wall'
+          label: 'floor'
         }),
         Bodies.rectangle(width / 2, -t / 2, width + t * 2, t, {
           isStatic: true,
@@ -787,7 +846,7 @@
         img.ready = false;
         markDone();
       };
-      img.src = `${src}?v=9`;
+      img.src = `${src}?v=11`;
       return { img, fallback: fallbackCanvas };
     }
 
@@ -798,22 +857,42 @@
     const dollVariant2Sprite = loadExternalSprite('./doll_variant2.png', dollFallback);
     const bgLogoSprite = loadExternalSprite('./bg_logo.png', null);
 
-    // 独立开关状态：背景音 & 音效音
+    // 独立开关与背景音音量状态
     let bgmEnabled = true;
     let sfxEnabled = true;
+    let bgmVolumePercent = 36;
 
     const bgmAudio = new Audio();
     bgmAudio.loop = true;
     bgmAudio.preload = 'auto';
-    bgmAudio.volume = 0.36;
-    bgmAudio.src = './bgm.mp3?v=9';
+    bgmAudio.volume = bgmVolumePercent / 100;
+    bgmAudio.src = './bgm.mp3?v=11';
     bgmAudio.addEventListener('error', () => {
       bgmAudio._failed = true;
     });
+    bgmAudio.addEventListener('canplaythrough', () => {
+      bgmAudio._failed = false;
+      if (bgmEnabled && bgmAudio.paused) {
+        bgmAudio.play().catch(() => {});
+      }
+    });
 
-    function syncBgmPlayback() {
-      if (!bgmEnabled || bgmAudio._failed) {
+    function setBgmVolumeFromPercent(pct) {
+      bgmVolumePercent = Math.max(0, Math.min(100, Math.round(pct)));
+      bgmAudio.volume = bgmVolumePercent / 100;
+      bgmVolumeSlider.value = String(bgmVolumePercent);
+      bgmVolumeValueEl.textContent = `${bgmVolumePercent}%`;
+    }
+
+    function syncBgmPlayback(notifyIfMissing = false) {
+      if (!bgmEnabled) {
         bgmAudio.pause();
+        return;
+      }
+      if (bgmAudio._failed) {
+        if (notifyIfMissing) {
+          showToast('未检测到可用的 bgm.mp3');
+        }
         return;
       }
       bgmAudio.play().catch(() => {});
@@ -830,7 +909,7 @@
       const audio = new Audio();
       audio.preload = 'auto';
       audio.volume = 0.85;
-      audio.src = `${item.voiceSrc}?v=9`;
+      audio.src = `${item.voiceSrc}?v=11`;
       audio.addEventListener('error', () => {
         audio._failed = true;
       });
@@ -877,7 +956,100 @@
     }
     window.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true });
 
+    let lastSquishSoundTime = 0;
+    let activeChargeNodes = null;
+
     const sfx = {
+      // 版本 A：预备碎裂蓄力音（1.2s 随圆环同步滑升，支持随时掐断）
+      startShatterCharge(durationSec = 1.2) {
+        this.stopShatterCharge();
+        if (!sfxEnabled) return;
+        const ac = getAudioCtx();
+        if (!ac) return;
+
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const lfo = ac.createOscillator();
+        const lfoGain = ac.createGain();
+        const gain = ac.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + durationSec);
+
+        lfo.frequency.setValueAtTime(14, now);
+        lfoGain.gain.setValueAtTime(12, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + durationSec * 0.85);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+        osc.connect(gain);
+        gain.connect(ac.destination);
+
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + durationSec + 0.02);
+        lfo.stop(now + durationSec + 0.02);
+
+        activeChargeNodes = { osc, lfo, gain };
+      },
+
+      stopShatterCharge() {
+        if (!activeChargeNodes) return;
+        const { osc, lfo, gain } = activeChargeNodes;
+        activeChargeNodes = null;
+        try {
+          const ac = getAudioCtx();
+          if (ac) {
+            const now = ac.currentTime;
+            gain.gain.cancelScheduledValues(now);
+            gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+          }
+          osc.stop(ac ? ac.currentTime + 0.03 : 0);
+          lfo.stop(ac ? ac.currentTime + 0.03 : 0);
+        } catch (_) {}
+      },
+
+      // 版本 A：夸张碎裂爆开音（低频弹性重击 + 魔法炸开亮音）
+      shatter() {
+        this.stopShatterCharge();
+        if (!sfxEnabled) return;
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+
+        const sub = ac.createOscillator();
+        const subG = ac.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(210, now);
+        sub.frequency.exponentialRampToValueAtTime(52, now + 0.24);
+        subG.gain.setValueAtTime(0.26, now);
+        subG.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        sub.connect(subG);
+        subG.connect(ac.destination);
+        sub.start(now);
+        sub.stop(now + 0.28);
+
+        [523, 659, 784, 1046, 1318].forEach((freq, idx) => {
+          const t0 = now + idx * 0.035;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t0);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.15, t0 + 0.14);
+          gain.gain.setValueAtTime(0.13, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.17);
+        });
+      },
+
       crabClick() {
         if (!sfxEnabled) return;
         const ac = getAudioCtx();
@@ -916,6 +1088,31 @@
         osc.stop(now + 0.14);
       },
 
+      squishSoft(intensity = 0.5) {
+        if (!sfxEnabled) return;
+        const nowMs = performance.now();
+        if (nowMs - lastSquishSoundTime < 175) return;
+        lastSquishSoundTime = nowMs;
+
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        const clamped = Math.max(0.2, Math.min(1, intensity));
+        const baseFreq = 165 + clamped * 55;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.38, now + 0.055);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.045 * clamped + 0.015, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.072);
+      },
+
       boxPop() {
         if (!sfxEnabled) return;
         const ac = getAudioCtx();
@@ -933,29 +1130,6 @@
         gain.connect(ac.destination);
         osc.start(now);
         osc.stop(now + 0.14);
-      },
-
-      shatter() {
-        if (!sfxEnabled) return;
-        const ac = getAudioCtx();
-        if (!ac) return;
-        const now = ac.currentTime;
-        const notes = [660, 520, 390];
-        notes.forEach((freq, idx) => {
-          const t0 = now + idx * 0.032;
-          const osc = ac.createOscillator();
-          const gain = ac.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, t0);
-          osc.frequency.exponentialRampToValueAtTime(freq * 0.65, t0 + 0.07);
-          gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.linearRampToValueAtTime(0.11, t0 + 0.008);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
-          osc.connect(gain);
-          gain.connect(ac.destination);
-          osc.start(t0);
-          osc.stop(t0 + 0.085);
-        });
       },
 
       vanish() {
@@ -1044,8 +1218,17 @@
 
     toggleBgmEl.addEventListener('change', () => {
       bgmEnabled = toggleBgmEl.checked;
-      syncBgmPlayback();
+      syncBgmPlayback(true);
       sfx.buttonTap(bgmEnabled ? 560 : 380);
+    });
+
+    bgmVolumeSlider.addEventListener('input', () => {
+      setBgmVolumeFromPercent(Number(bgmVolumeSlider.value));
+      if (!bgmEnabled && bgmVolumePercent > 0) {
+        bgmEnabled = true;
+        toggleBgmEl.checked = true;
+      }
+      syncBgmPlayback(false);
     });
 
     toggleSfxEl.addEventListener('change', () => {
@@ -1054,6 +1237,7 @@
         sfxEnabled = true;
         sfx.buttonTap(560);
       } else {
+        sfx.stopShatterCharge();
         sfx.buttonTap(380);
         sfxEnabled = false;
       }
@@ -1096,6 +1280,7 @@
     }
 
     function clearHoldState() {
+      sfx.stopShatterCharge();
       holdTargetToy = null;
       holdStartTime = 0;
       holdProgress = 0;
@@ -1194,7 +1379,8 @@
         offsetY,
         squish: 0,
         squishVel: 0,
-        targetLoad: 0
+        targetLoad: 0,
+        lastImpactSquishTime: 0
       };
 
       body.plugin = { toy: toyObj };
@@ -1279,22 +1465,45 @@
     initScene();
 
     // =========================================================
-    // 3. 碰撞冲击 + 堆叠受压（积压程度 1.30x）
+    // 3. 碰撞冲击 + 挤压音效 + 堆叠受压（积压程度 1.30x）+ 地板微光
     // =========================================================
     const SQUISH_BOOST = 1.30;
 
     Events.on(engine, 'collisionStart', (event) => {
+      const nowMs = performance.now();
       for (const pair of event.pairs) {
-        const toyA = pair.bodyA.parent?.plugin?.toy;
-        const toyB = pair.bodyB.parent?.plugin?.toy;
-        const relVx = (pair.bodyA.parent?.velocity.x || 0) - (pair.bodyB.parent?.velocity.x || 0);
-        const relVy = (pair.bodyA.parent?.velocity.y || 0) - (pair.bodyB.parent?.velocity.y || 0);
+        const parentA = pair.bodyA.parent;
+        const parentB = pair.bodyB.parent;
+        const toyA = parentA?.plugin?.toy;
+        const toyB = parentB?.plugin?.toy;
+        const relVx = (parentA?.velocity.x || 0) - (parentB?.velocity.x || 0);
+        const relVy = (parentA?.velocity.y || 0) - (parentB?.velocity.y || 0);
         const impact = Math.hypot(relVx, relVy);
 
         if (impact > 1.2) {
           const impulseSquish = Math.min(impact * 0.024 * SQUISH_BOOST, 0.30);
           if (toyA) toyA.squishVel += impulseSquish;
           if (toyB) toyB.squishVel += impulseSquish;
+
+          if (impact > 3.2 && (toyA || toyB)) {
+            const actor = toyA || toyB;
+            if (nowMs - actor.lastImpactSquishTime > 220) {
+              actor.lastImpactSquishTime = nowMs;
+              const strength = Math.min(1, (impact - 3.2) / 9);
+              sfx.squishSoft(strength);
+            }
+          }
+        }
+
+        const isFloorA = pair.bodyA.label === 'floor';
+        const isFloorB = pair.bodyB.label === 'floor';
+        if ((isFloorA && toyB) || (isFloorB && toyA)) {
+          const fallingToy = isFloorA ? toyB : toyA;
+          const vyAbs = Math.abs(fallingToy.body.velocity.y || 0);
+          if (vyAbs > 4.2) {
+            const glowAmt = Math.min(1, (vyAbs - 3.5) / 11);
+            triggerFloorFeedback(fallingToy.body.position.x, glowAmt);
+          }
         }
       }
     });
@@ -1395,6 +1604,7 @@
       const type = toyObj.type;
 
       if (type === 'heart') {
+        sfx.stopShatterCharge();
         sfx.heartClick();
         toyObj.squishVel += 0.24 * SQUISH_BOOST;
         Body.setVelocity(toyObj.body, {
@@ -1406,6 +1616,7 @@
 
       if (type === 'doll') {
         if (toys.length - 1 + 2 > MAX_TOYS) {
+          sfx.stopShatterCharge();
           showToast('实验台空间不足，先点重置或晃一晃吧');
           return;
         }
@@ -1429,6 +1640,7 @@
 
       if (type === 'crab') {
         if (toys.length - 1 + 3 > MAX_TOYS) {
+          sfx.stopShatterCharge();
           showToast('实验台空间不足，先点重置或晃一晃吧');
           return;
         }
@@ -1485,6 +1697,7 @@
 
       const distFromDown = Math.hypot(pointerPos.x - pointerDownPos.x, pointerPos.y - pointerDownPos.y);
       if (distFromDown > HOLD_TOLERANCE_PX) {
+        sfx.stopShatterCharge();
         holdActive = false;
         holdProgress = 0;
         pointerMoved = true;
@@ -1503,7 +1716,9 @@
         holdTriggered = true;
         holdActive = false;
         const target = holdTargetToy;
-        clearHoldState();
+        holdTargetToy = null;
+        holdStartTime = 0;
+        holdProgress = 0;
         draggedToy = null;
         try {
           if (activePointerId !== null) canvas.releasePointerCapture(activePointerId);
@@ -1574,6 +1789,11 @@
       holdActive = true;
       holdTriggered = false;
 
+      // 可碎裂模型（玩偶/螃蟹）按住时启动版本 A 预备碎裂蓄力音
+      if (hit.type === 'doll' || hit.type === 'crab') {
+        sfx.startShatterCharge(LONG_PRESS_MS / 1000);
+      }
+
       const dx = x - hit.body.position.x;
       const dy = y - hit.body.position.y;
       const cos = Math.cos(-hit.body.angle);
@@ -1604,6 +1824,7 @@
       if (Math.hypot(pointerPos.x - pointerDownPos.x, pointerPos.y - pointerDownPos.y) > HOLD_TOLERANCE_PX) {
         pointerMoved = true;
         if (holdActive) {
+          sfx.stopShatterCharge();
           holdActive = false;
           holdProgress = 0;
         }
@@ -1737,6 +1958,7 @@
       const dropY = rect.bottom + 14;
       const chosenType = pickWeightedSpawnType();
       const created = createToy(chosenType, dropX, dropY);
+      triggerFloorFeedback(dropX, 0.35);
 
       Body.setVelocity(created.body, {
         x: (Math.random() - 0.5) * 3.2,
@@ -1748,6 +1970,7 @@
 
     document.getElementById('btn-shake').addEventListener('click', () => {
       sfx.shake();
+      triggerFloorFeedback(width * 0.5, 0.45);
       toys.forEach(t => {
         Body.setVelocity(t.body, {
           x: (Math.random() - 0.5) * 14,
@@ -1765,7 +1988,7 @@
     });
 
     // =========================================================
-    // 7. 黑紫渐变动态背景 + 背景徽标居中缓慢浮动 + 渲染循环
+    // 7. 黑紫渐变动态背景 + 背景徽标居中缓慢浮动 + 地板线微光 + 渲染循环
     // =========================================================
     function drawDynamicPurpleBlackBackground(now) {
       const t = now * 0.0006;
@@ -1780,11 +2003,13 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
+      const glowBoost = floorFeedback.glow * 0.22;
+
       const waveX1 = width * (0.35 + Math.sin(t) * 0.12);
       const waveY1 = height * (0.90 + Math.cos(t * 0.8) * 0.025);
-      const rad1 = Math.max(width, height) * 0.36;
+      const rad1 = Math.max(width, height) * (0.36 + floorFeedback.glow * 0.05);
       const glow1 = ctx.createRadialGradient(waveX1, waveY1, 10, waveX1, waveY1, rad1);
-      glow1.addColorStop(0, 'rgba(201, 142, 255, 0.42)');
+      glow1.addColorStop(0, `rgba(201, 142, 255, ${(0.42 + glowBoost).toFixed(3)})`);
       glow1.addColorStop(0.6, 'rgba(201, 142, 255, 0.12)');
       glow1.addColorStop(1, 'rgba(201, 142, 255, 0)');
       ctx.fillStyle = glow1;
@@ -1792,9 +2017,9 @@
 
       const waveX2 = width * (0.72 + Math.cos(t * 0.7) * 0.14);
       const waveY2 = height * (0.93 + Math.sin(t * 1.1) * 0.02);
-      const rad2 = Math.max(width, height) * 0.28;
+      const rad2 = Math.max(width, height) * (0.28 + floorFeedback.glow * 0.04);
       const glow2 = ctx.createRadialGradient(waveX2, waveY2, 8, waveX2, waveY2, rad2);
-      glow2.addColorStop(0, 'rgba(224, 182, 255, 0.35)');
+      glow2.addColorStop(0, `rgba(224, 182, 255, ${(0.35 + glowBoost * 0.8).toFixed(3)})`);
       glow2.addColorStop(1, 'rgba(201, 142, 255, 0)');
       ctx.fillStyle = glow2;
       ctx.fillRect(0, 0, width, height);
@@ -1821,15 +2046,57 @@
       ctx.restore();
     }
 
-    function drawFloorLine() {
+    function updateAndDrawFloorLine() {
       const floorY = height - FLOOR_OFFSET;
+      floorFeedback.glow = Math.max(0, floorFeedback.glow - 0.028);
+
+      if (floorFeedback.rippleActive) {
+        floorFeedback.rippleProgress += 0.042;
+        if (floorFeedback.rippleProgress >= 1) {
+          floorFeedback.rippleActive = false;
+          floorFeedback.rippleProgress = 0;
+        }
+      }
+
       ctx.save();
-      ctx.strokeStyle = 'rgba(232, 198, 255, 0.45)';
-      ctx.lineWidth = 1.5;
+
+      if (floorFeedback.glow > 0.01) {
+        const spotW = 130 + floorFeedback.glow * 90;
+        const spotGrad = ctx.createRadialGradient(
+          floorFeedback.rippleX, floorY, 4,
+          floorFeedback.rippleX, floorY, spotW
+        );
+        spotGrad.addColorStop(0, `rgba(233, 213, 255, ${(0.38 * floorFeedback.glow).toFixed(3)})`);
+        spotGrad.addColorStop(0.55, `rgba(201, 142, 255, ${(0.18 * floorFeedback.glow).toFixed(3)})`);
+        spotGrad.addColorStop(1, 'rgba(201, 142, 255, 0)');
+        ctx.fillStyle = spotGrad;
+        ctx.fillRect(0, floorY - 38, width, 68);
+      }
+
+      if (floorFeedback.rippleActive) {
+        const halfSpan = 28 + floorFeedback.rippleProgress * Math.min(width * 0.42, 220);
+        const alpha = (1 - floorFeedback.rippleProgress) * 0.55;
+        const xStart = Math.max(0, floorFeedback.rippleX - halfSpan);
+        const xEnd = Math.min(width, floorFeedback.rippleX + halfSpan);
+        const segGrad = ctx.createLinearGradient(xStart, floorY, xEnd, floorY);
+        segGrad.addColorStop(0, 'rgba(201, 142, 255, 0)');
+        segGrad.addColorStop(0.5, `rgba(245, 235, 255, ${alpha.toFixed(3)})`);
+        segGrad.addColorStop(1, 'rgba(201, 142, 255, 0)');
+        ctx.strokeStyle = segGrad;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(xStart, floorY);
+        ctx.lineTo(xEnd, floorY);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = `rgba(232, 198, 255, ${(0.45 + floorFeedback.glow * 0.35).toFixed(3)})`;
+      ctx.lineWidth = 1.5 + floorFeedback.glow * 1.1;
       ctx.beginPath();
       ctx.moveTo(0, floorY);
       ctx.lineTo(width, floorY);
       ctx.stroke();
+
       ctx.restore();
     }
 
@@ -1856,7 +2123,7 @@
       ctx.clearRect(0, 0, width, height);
       drawDynamicPurpleBlackBackground(now);
       drawFloatingBackgroundLogo(now);
-      drawFloorLine();
+      updateAndDrawFloorLine();
 
       const gravMag = Math.hypot(world.gravity.x, world.gravity.y);
       const gravAngle = gravMag > 0.05 ? Math.atan2(world.gravity.y, world.gravity.x) - Math.PI / 2 : 0;
