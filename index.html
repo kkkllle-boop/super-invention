@@ -31,6 +31,10 @@
       touch-action: none;
     }
 
+    body.delete-mode-cursor #world-canvas {
+      cursor: none;
+    }
+
     /* =========================================================
        全屏遮盖启动页（完全遮挡初始模型加载阶段）
        ========================================================= */
@@ -54,11 +58,11 @@
     }
 
     .splash-loader-box {
-      width: min(320px, 82vw);
+      width: min(340px, 86vw);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
 
     #splash-bar-canvas {
@@ -73,6 +77,27 @@
       font-weight: 600;
       letter-spacing: 1.5px;
       text-shadow: 0 0 12px rgba(201, 142, 255, 0.75);
+    }
+
+    .splash-tip {
+      margin-top: 8px;
+      min-height: 24px;
+      color: #f3e8ff;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: center;
+      letter-spacing: 0.4px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(20, 12, 34, 0.52);
+      border: 1px solid rgba(201, 142, 255, 0.25);
+      box-shadow: 0 0 18px rgba(201, 142, 255, 0.16);
+      opacity: 1;
+      transition: opacity 0.28s ease;
+    }
+
+    .splash-tip.fading {
+      opacity: 0;
     }
 
     /* 顶部栏 */
@@ -130,6 +155,18 @@
       border-color: #C98EFF;
     }
 
+    #btn-stop-delete {
+      display: none;
+      background: rgba(66, 18, 52, 0.88);
+      border-color: rgba(244, 114, 182, 0.55);
+      color: #fbcfe8;
+    }
+
+    #btn-stop-delete.visible {
+      display: inline-flex;
+      align-items: center;
+    }
+
     /* 顶部右上：敞开纸盒子（开口向下） */
     .box-spawner-wrap {
       pointer-events: auto;
@@ -165,7 +202,7 @@
 
     .hint-toast {
       position: fixed;
-      top: calc(max(12px, env(safe-area-inset-top)) + 88px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 124px);
       left: 50%;
       transform: translateX(-50%);
       background: rgba(24, 16, 38, 0.9);
@@ -192,6 +229,7 @@
     <div class="splash-loader-box">
       <canvas id="splash-bar-canvas"></canvas>
       <div id="splash-percent" class="splash-percent">0%</div>
+      <div id="splash-tip" class="splash-tip">长按玩偶有惊喜哦～</div>
     </div>
   </div>
 
@@ -203,6 +241,10 @@
       <div class="top-sub-row">
         <button id="btn-shake" class="pill-btn">晃一晃</button>
         <button id="btn-reset" class="pill-btn">重置</button>
+      </div>
+      <div class="top-sub-row">
+        <button id="btn-delete-mode" class="pill-btn">删除</button>
+        <button id="btn-stop-delete" class="pill-btn">停止</button>
       </div>
     </div>
 
@@ -216,7 +258,6 @@
           <line x1="60" y1="16" x2="60" y2="42" stroke="#3c2257" stroke-width="2" />
           <path d="M12 62 L28 78 L40 62 Z" fill="#9c72c4" stroke="#e2c2ff" stroke-width="1.8" stroke-linejoin="round" />
           <path d="M108 62 L92 78 L80 62 Z" fill="#9c72c4" stroke="#e2c2ff" stroke-width="1.8" stroke-linejoin="round" />
-          <!-- 紧凑剩余可生成数量展位 -->
           <rect x="49" y="25" width="22" height="12" rx="6" fill="#130b1f" stroke="#c98eff" stroke-opacity="0.65" stroke-width="1.1" />
           <text id="box-remain-count" x="60" y="33.5" text-anchor="middle" fill="#e8c7ff" font-size="8.5" font-weight="700">25</text>
         </svg>
@@ -228,12 +269,33 @@
 
   <script>
     // =========================================================
-    // 0. 启动遮盖页 & 发光毛茸茸紫色小球进度条
+    // 0. 启动遮盖页 + 发光毛茸茸紫色小球进度条 + 主题提示轮播
     // =========================================================
     const splashEl = document.getElementById('splash-screen');
     const splashCanvas = document.getElementById('splash-bar-canvas');
     const splashCtx = splashCanvas.getContext('2d');
     const splashPercentEl = document.getElementById('splash-percent');
+    const splashTipEl = document.getElementById('splash-tip');
+
+    const splashTips = [
+      '长按玩偶有惊喜哦～',
+      '不喜欢的玩偶就点击消除吧！',
+      '点击右上角让盒子吐出更多玩偶。',
+      '打开重力感应后试着晃动手机～'
+    ];
+    let tipIndex = 0;
+    const tipTimer = setInterval(() => {
+      if (splashFinished) {
+        clearInterval(tipTimer);
+        return;
+      }
+      splashTipEl.classList.add('fading');
+      setTimeout(() => {
+        tipIndex = (tipIndex + 1) % splashTips.length;
+        splashTipEl.textContent = splashTips[tipIndex];
+        splashTipEl.classList.remove('fading');
+      }, 260);
+    }, 2400);
 
     let splashProgress = 0;
     let splashFinished = false;
@@ -367,6 +429,7 @@
 
       if (splashProgress >= 1) {
         splashFinished = true;
+        clearInterval(tipTimer);
         setTimeout(() => {
           splashEl.classList.add('hidden');
         }, 180);
@@ -386,6 +449,8 @@
     const ctx = canvas.getContext('2d');
     const toastEl = document.getElementById('hint-toast');
     const boxRemainEl = document.getElementById('box-remain-count');
+    const btnDeleteMode = document.getElementById('btn-delete-mode');
+    const btnStopDelete = document.getElementById('btn-stop-delete');
 
     let toastTimer = null;
     function showToast(msg) {
@@ -576,7 +641,7 @@
         img.ready = false;
         markDone();
       };
-      img.src = `${src}?v=5`;
+      img.src = `${src}?v=6`;
       return { img, fallback: fallbackCanvas };
     }
 
@@ -595,10 +660,11 @@
     }
 
     // =========================================================
-    // 2. 三款多部件复合刚体（螃蟹已放大一倍至 1.50x）
+    // 2. 三款多部件复合刚体 + 消失粒子系统
     // =========================================================
     const MAX_TOYS = 28;
     const toys = [];
+    const vanishParticles = [];
     let selectedToy = null;
 
     let holdTargetToy = null;
@@ -652,7 +718,6 @@
         renderH = 166 * s;
         offsetY = -4 * s;
       } else if (type === 'crab') {
-        // 螃蟹放大一倍（0.75 -> 1.50）
         const s = (baseUnit * 1.50) / 100;
         const shellW = 114 * s;
         const shellH = 72 * s;
@@ -734,9 +799,57 @@
       syncRemainingCount();
     }
 
+    function spawnVanishParticles(x, y, radiusHint) {
+      const palette = ['#f3e8ff', '#C98EFF', '#a855f7', '#e879f9', '#ddd6fe'];
+      const count = 24;
+      const spreadScale = Math.max(0.75, Math.min(1.6, radiusHint / 80));
+
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const speed = (1.6 + Math.random() * 4.2) * spreadScale;
+        vanishParticles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 0.8,
+          r: 2.6 + Math.random() * 4.2,
+          alpha: 1,
+          decay: 0.024 + Math.random() * 0.018,
+          color: palette[i % palette.length]
+        });
+      }
+    }
+
+    function updateAndDrawParticles() {
+      for (let i = vanishParticles.length - 1; i >= 0; i--) {
+        const p = vanishParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.95;
+        p.vy = p.vy * 0.95 + 0.06;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          vanishParticles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = '#C98EFF';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     function initScene() {
       toys.forEach(t => World.remove(world, t.body));
       toys.length = 0;
+      vanishParticles.length = 0;
       selectedToy = null;
       clearHoldState();
 
@@ -801,8 +914,41 @@
     }
 
     // =========================================================
-    // 4. 长按碎裂分裂（1200ms，容量上限 28 个）
+    // 4. 删除模式控制 + 指针交互（与拖拽/长按严格隔离）
     // =========================================================
+    let deleteMode = false;
+    let hoverPointerPos = { x: width * 0.5, y: height * 0.5 };
+    let hoverPointerVisible = false;
+
+    function setDeleteMode(enabled) {
+      deleteMode = enabled;
+      clearHoldState();
+      draggedToy = null;
+      activePointerId = null;
+
+      btnDeleteMode.classList.toggle('active', deleteMode);
+      btnStopDelete.classList.toggle('visible', deleteMode);
+      document.body.classList.toggle('delete-mode-cursor', deleteMode);
+
+      if (deleteMode) {
+        showToast('删除模式：点击模型即可消除');
+      } else {
+        showToast('已停止消除模式');
+      }
+    }
+
+    btnDeleteMode.addEventListener('click', () => {
+      if (!deleteMode) {
+        setDeleteMode(true);
+      }
+    });
+
+    btnStopDelete.addEventListener('click', () => {
+      if (deleteMode) {
+        setDeleteMode(false);
+      }
+    });
+
     const LONG_PRESS_MS = 1200;
     const HOLD_TOLERANCE_PX = 10;
 
@@ -887,7 +1033,7 @@
     }
 
     function updateLongPress(now) {
-      if (!holdActive || !holdTargetToy || holdTriggered) {
+      if (deleteMode || !holdActive || !holdTargetToy || holdTriggered) {
         holdProgress = 0;
         return;
       }
@@ -936,7 +1082,7 @@
         }
       }
       let closest = null;
-      let minDist = 42;
+      let minDist = 44;
       for (let i = toys.length - 1; i >= 0; i--) {
         const t = toys[i];
         const d = Math.hypot(t.body.position.x - x, t.body.position.y - y);
@@ -950,11 +1096,26 @@
 
     canvas.addEventListener('pointerdown', (e) => {
       if (!splashFinished) return;
-      if (activePointerId !== null) return;
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
+      hoverPointerPos = { x, y };
+      hoverPointerVisible = true;
 
+      // 删除模式：只做点击消除 + 粒子，不触发拖拽或长按碎裂
+      if (deleteMode) {
+        const victim = hitTestToy(x, y);
+        if (victim) {
+          const vx = victim.body.position.x;
+          const vy = victim.body.position.y;
+          const vRad = Math.max(victim.renderW, victim.renderH) * 0.45;
+          removeToy(victim);
+          spawnVanishParticles(vx, vy, vRad);
+        }
+        return;
+      }
+
+      if (activePointerId !== null) return;
       const hit = hitTestToy(x, y);
       if (!hit) return;
 
@@ -989,10 +1150,15 @@
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== activePointerId || !draggedToy) return;
       const rect = canvas.getBoundingClientRect();
-      pointerPos.x = e.clientX - rect.left;
-      pointerPos.y = e.clientY - rect.top;
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      hoverPointerPos = { x, y };
+      hoverPointerVisible = true;
+
+      if (deleteMode) return;
+      if (e.pointerId !== activePointerId || !draggedToy) return;
+      pointerPos = { x, y };
 
       if (Math.hypot(pointerPos.x - pointerDownPos.x, pointerPos.y - pointerDownPos.y) > HOLD_TOLERANCE_PX) {
         pointerMoved = true;
@@ -1003,7 +1169,12 @@
       }
     });
 
+    canvas.addEventListener('pointerleave', () => {
+      hoverPointerVisible = false;
+    });
+
     function releasePointer(e) {
+      if (deleteMode) return;
       if (e.pointerId !== activePointerId) return;
       const wasHoldTriggered = holdTriggered;
       clearHoldState();
@@ -1027,7 +1198,7 @@
     canvas.addEventListener('pointercancel', releasePointer);
 
     function applyDragSpring() {
-      if (!draggedToy || !toys.includes(draggedToy)) return;
+      if (deleteMode || !draggedToy || !toys.includes(draggedToy)) return;
       if (holdActive) return;
 
       const b = draggedToy.body;
@@ -1193,6 +1364,15 @@
       ctx.restore();
     }
 
+    function drawDeleteCursorBall(now) {
+      if (!deleteMode || !hoverPointerVisible) return;
+      ctx.save();
+      ctx.translate(hoverPointerPos.x, hoverPointerPos.y);
+      ctx.rotate((now * 0.003) % (Math.PI * 2));
+      ctx.drawImage(fuzzyBallSprite, -28, -28, 56, 56);
+      ctx.restore();
+    }
+
     function render(now = performance.now()) {
       if (gyroEnabled) {
         world.gravity.x += (targetGravity.x - world.gravity.x) * 0.15;
@@ -1215,7 +1395,7 @@
         const b = t.body;
         const pos = b.position;
 
-        const isHoldingThis = holdActive && holdTargetToy === t && holdProgress > 0;
+        const isHoldingThis = !deleteMode && holdActive && holdTargetToy === t && holdProgress > 0;
         const holdPulse = isHoldingThis ? Math.sin(now * 0.035) * 2.2 * holdProgress : 0;
 
         const scaleY = 1 - t.squish;
@@ -1258,6 +1438,9 @@
           ctx.restore();
         }
       }
+
+      updateAndDrawParticles();
+      drawDeleteCursorBall(now);
 
       requestAnimationFrame(render);
     }
