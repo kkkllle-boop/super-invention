@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>毛绒玩偶 · 2D 物理与重力倾斜实验台</title>
+  <!-- 加载 Tailwind CSS 与 Matter.js 2D 刚体物理引擎 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 24%, #fdfbff 0%, #f1e9fc 60%, #e4d8f5 100%);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+
+    #worldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="relative w-full h-[100dvh] overflow-hidden text-slate-800">
+
+  <!-- 顶部控制栏：状态罗盘 + 重力感应开关 + 轮廓线开关 + 换选中图 -->
+  <header class="fixed top-0 left-0 right-0 z-20 px-3 pt-3 sm:px-5 sm:pt-4 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none"
+          style="padding-top: max(10px, env(safe-area-inset-top));">
+    <div class="pointer-events-auto flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-purple-200/80 shadow-sm min-w-0 max-w-full sm:max-w-xs">
+      <!-- 实时重力方向罗盘 -->
+      <div class="relative w-5 h-5 rounded-full bg-sky-50 border border-sky-300/80 flex items-center justify-center shrink-0">
+        <div id="compassNeedle" class="w-0.5 h-2.5 bg-sky-600 rounded-full origin-center transition-transform duration-75"></div>
+        <span class="w-1 h-1 rounded-full bg-sky-700 absolute"></span>
+      </div>
+      <span id="hintText" class="text-xs font-medium text-purple-950 truncate">轻戳微跳 · 拖放叠压 · 玩偶 > 螃蟹 > 爱心</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 shrink-0 ml-auto">
+      <button id="tiltToggleBtn" type="button"
+              class="px-2.5 py-1.5 rounded-full bg-white/90 hover:bg-white active:scale-95 text-purple-950 border border-purple-200/80 text-xs font-semibold shadow-sm transition">
+        重力倾斜: 关
+      </button>
+
+      <button id="toggleHitboxBtn" type="button"
+              class="px-2.5 py-1.5 rounded-full bg-white/90 hover:bg-white active:scale-95 text-purple-950 border border-purple-200/80 text-xs font-semibold shadow-sm transition">
+        轮廓线: 关
+      </button>
+
+      <label for="fileInput"
+             class="cursor-pointer px-2.5 py-1.5 rounded-full bg-violet-700 hover:bg-violet-800 active:scale-95 text-white text-xs font-semibold shadow-sm transition">
+        换选中图
+      </label>
+      <input id="fileInput" type="file" accept="image/*" class="hidden" />
+    </div>
+  </header>
+
+  <!-- 全屏 2D 物理画布 -->
+  <canvas id="worldCanvas"></canvas>
+
+  <!-- 底部移动端双行触控操作栏 -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 px-3 pb-3 sm:px-5 sm:pb-5 flex justify-center pointer-events-none"
+          style="padding-bottom: max(12px, env(safe-area-inset-bottom));">
+    <div class="pointer-events-auto w-full max-w-md flex flex-col gap-1.5 p-2 rounded-2xl bg-white/90 backdrop-blur-md border border-purple-200/80 shadow-lg">
+      <!-- 第一行：三款玩偶独立投放按钮（玩偶 1.5x > 螃蟹 0.88x > 爱心 0.42x） -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="spawnDollBtn" type="button"
+                class="py-2 px-2 rounded-xl bg-violet-700 hover:bg-violet-800 active:scale-95 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1">
+          <span>+ 玩偶</span>
+        </button>
+
+        <button id="spawnCrabBtn" type="button"
+                class="py-2 px-2 rounded-xl bg-slate-700 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1">
+          <span>+ 螃蟹</span>
+        </button>
+
+        <button id="spawnHeartBtn" type="button"
+                class="py-2 px-2 rounded-xl bg-rose-500 hover:bg-rose-600 active:scale-95 text-white text-xs font-semibold shadow-xs transition flex items-center justify-center gap-1">
+          <span>+ 爱心</span>
+        </button>
+      </div>
+
+      <!-- 第二行：左右旋转 30° 与全局晃动 -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="rotateLeftBtn" type="button"
+                class="py-1.5 px-2 rounded-xl bg-purple-100 hover:bg-purple-200 active:scale-95 text-purple-950 text-xs font-semibold transition">
+          ↺ 左转 30°
+        </button>
+
+        <button id="rotateRightBtn" type="button"
+                class="py-1.5 px-2 rounded-xl bg-purple-100 hover:bg-purple-200 active:scale-95 text-purple-950 text-xs font-semibold transition">
+          ↻ 右转 30°
+        </button>
+
+        <button id="shakeBtn" type="button"
+                class="py-1.5 px-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-950 border border-amber-200/70 text-xs font-semibold transition">
+          晃一晃
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * 毛绒玩偶 2D 物理与重力倾斜实验台 (单文件完整版 index.html)
+     * 1. 严格尺寸比例：猫耳玩偶 (1.50x) > 螃蟹玩偶 (0.88x) > 爱心玩偶 (0.42x)。
+     * 2. 自定义防卡死指针控制：自建基于 pointerId 的统一指针牵引，区分短戳微跳
+     *    与带钟摆悬垂感的弹簧拖拽。
+     * 3. 世界垂直重力轴受压形变：先沿世界垂直方向压扁/横向鼓出，再按刚体旋转角
+     *    绘制，斜躺或堆叠受压时顺着屏幕垂直方向自然压缩。
+     * 4. 倾斜重力感应（deviceorientation）：兼容 iOS requestPermission() 授权
+     *    与桌面/受限容器安全回退，平滑映射 beta/gamma 至 engine.world.gravity。
+     * ============================================================================
+     */
+
+    const {
+      Engine,
+      Bodies,
+      Body,
+      Composite,
+      Events,
+      Query,
+      Vector
+    } = Matter;
+
+    (function initPlushPhysicsLab() {
+      const canvas = document.getElementById('worldCanvas');
+      const ctx = canvas.getContext('2d');
+      const hintText = document.getElementById('hintText');
+      const compassNeedle = document.getElementById('compassNeedle');
+      const tiltToggleBtn = document.getElementById('tiltToggleBtn');
+      const toggleHitboxBtn = document.getElementById('toggleHitboxBtn');
+      const fileInput = document.getElementById('fileInput');
+      const spawnDollBtn = document.getElementById('spawnDollBtn');
+      const spawnCrabBtn = document.getElementById('spawnCrabBtn');
+      const spawnHeartBtn = document.getElementById('spawnHeartBtn');
+      const rotateLeftBtn = document.getElementById('rotateLeftBtn');
+      const rotateRightBtn = document.getElementById('rotateRightBtn');
+      const shakeBtn = document.getElementById('shakeBtn');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // 尺寸比例：猫耳玩偶 1.50x > 螃蟹玩偶 0.88x > 爱心玩偶 0.42x
+      const MODEL_SCALE_MAP = {
+        doll: 1.50,
+        crab: 0.88,
+        heart: 0.42
+      };
+
+      const MODEL_LABELS = {
+        doll: '猫耳玩偶',
+        crab: '螃蟹玩偶',
+        heart: '爱心玩偶'
+      };
+
+      const MAX_ITEMS = 18;
+      const items = [];
+      let selectedItem = null;
+      let showHitbox = false;
+
+      // 各模型自定义贴图槽
+      const defaultImages = {
+        doll: null,
+        crab: null,
+        heart: null
+      };
+
+      // 自定义指针拖拽状态（彻底规避 MouseConstraint 卡死）
+      const pointerState = {
+        activeId: null,
+        item: null,
+        downTime: 0,
+        startX: 0,
+        startY: 0,
+        currentX: 0,
+        currentY: 0,
+        localAnchor: { x: 0, y: 0 },
+        movedDist: 0,
+        isDragging: false
+      };
+
+      // 重力倾斜感应状态
+      const tiltState = {
+        enabled: false,
+        hasSensorSignal: false,
+        targetGx: 0,
+        targetGy: 1.05,
+        currentGx: 0,
+        currentGy: 1.05,
+        fallbackTimer: null
+      };
+
+      // 初始化 Matter.js 物理世界
+      const engine = Engine.create({
+        positionIterations: 8,
+        velocityIterations: 6
+      });
+      engine.world.gravity.x = 0;
+      engine.world.gravity.y = 1.05;
+
+      // 有限容器四面边界
+      let walls = [];
+      const WALL_THICKNESS = 160;
+      const getFloorY = () => height - Math.max(106, height * 0.145);
+      const getCeilingY = () => Math.max(54, height * 0.075);
+
+      function rebuildBounds() {
+        if (walls.length > 0) {
+          Composite.remove(engine.world, walls);
+        }
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+        const wallOptions = {
+          isStatic: true,
+          friction: 0.86,
+          restitution: 0.14,
+          label: 'wall'
+        };
+
+        walls = [
+          Bodies.rectangle(width * 0.5, floorY + WALL_THICKNESS * 0.5, width + 320, WALL_THICKNESS, wallOptions),
+          Bodies.rectangle(-WALL_THICKNESS * 0.5, height * 0.5, WALL_THICKNESS, height * 2.5, wallOptions),
+          Bodies.rectangle(width + WALL_THICKNESS * 0.5, height * 0.5, WALL_THICKNESS, height * 2.5, wallOptions),
+          Bodies.rectangle(width * 0.5, ceilY - WALL_THICKNESS * 0.5, width + 320, WALL_THICKNESS, wallOptions)
+        ];
+        Composite.add(engine.world, walls);
+      }
+
+      // ========================================================================
+      // 三款毛绒玩偶复合刚体工厂（玩偶 1.5x > 螃蟹 0.88x > 爱心 0.42x）
+      // ========================================================================
+      function getBaseReferenceUnit() {
+        return Math.min(width * 0.34, height * 0.21, 155);
+      }
+
+      function createPlushItem(type, x, y, angle = 0) {
+        const baseUnit = getBaseReferenceUnit();
+        const scaleFactor = MODEL_SCALE_MAP[type] || 1.0;
+        const size = baseUnit * scaleFactor;
+        const hitRadius = Math.max(24, size * 0.48);
+
+        let compoundBody;
+
+        if (type === 'heart') {
+          // 1. 爱心玩偶 (0.42x)：左右双圆瓣 + 下方圆润锥底凸多边形
+          const lobeR = size * 0.235;
+          const leftLobe = Bodies.circle(x - size * 0.185, y - size * 0.11, lobeR, {
+            label: 'heartLeftLobe'
+          });
+          const rightLobe = Bodies.circle(x + size * 0.185, y - size * 0.11, lobeR, {
+            label: 'heartRightLobe'
+          });
+
+          const taperVerts = [
+            { x: -size * 0.39, y: -size * 0.05 },
+            { x: size * 0.39, y: -size * 0.05 },
+            { x: size * 0.24, y: size * 0.21 },
+            { x: size * 0.055, y: size * 0.38 },
+            { x: -size * 0.055, y: size * 0.38 },
+            { x: -size * 0.24, y: size * 0.21 }
+          ];
+          const lowerTaper = Bodies.fromVertices(x, y + size * 0.13, [taperVerts], {
+            label: 'heartLowerTaper'
+          }, true);
+
+          const parts = lowerTaper ? [leftLobe, rightLobe, lowerTaper] : [leftLobe, rightLobe];
+          compoundBody = Body.create({
+            parts,
+            friction: 0.76,
+            frictionStatic: 0.86,
+            restitution: 0.20,
+            density: 0.0019,
+            frictionAir: 0.018
+          });
+        } else if (type === 'crab') {
+          // 2. 螃蟹玩偶 (0.88x)：宽扁圆角胶囊蟹壳 + 底部两只短腿接触垫
+          const shellW = size * 0.78;
+          const shellH = size * 0.46;
+          const shellPart = Bodies.rectangle(x, y - size * 0.03, shellW, shellH, {
+            chamfer: { radius: shellH * 0.48 },
+            label: 'crabShell'
+          });
+
+          const legW = size * 0.15;
+          const legH = size * 0.18;
+          const leftLegPad = Bodies.rectangle(x - size * 0.24, y + size * 0.19, legW, legH, {
+            chamfer: { radius: legW * 0.42 },
+            label: 'crabLeftLeg'
+          });
+          const rightLegPad = Bodies.rectangle(x + size * 0.24, y + size * 0.19, legW, legH, {
+            chamfer: { radius: legW * 0.42 },
+            label: 'crabRightLeg'
+          });
+
+          compoundBody = Body.create({
+            parts: [shellPart, leftLegPad, rightLegPad],
+            friction: 0.84,
+            frictionStatic: 0.92,
+            restitution: 0.15,
+            density: 0.0023,
+            frictionAir: 0.020
+          });
+        } else {
+          // 3. 猫耳玩偶 (1.50x)：圆形头部 + 圆角胶囊斗篷躯干双部件复合刚体
+          const headRadius = size * 0.26;
+          const headPart = Bodies.circle(x, y - size * 0.13, headRadius, {
+            label: 'dollHead'
+          });
+
+          const torsoWidth = size * 0.51;
+          const torsoHeight = size * 0.47;
+          const torsoPart = Bodies.rectangle(x, y + size * 0.17, torsoWidth, torsoHeight, {
+            chamfer: { radius: torsoWidth * 0.46 },
+            label: 'dollTorso'
+          });
+
+          compoundBody = Body.create({
+            parts: [headPart, torsoPart],
+            friction: 0.82,
+            frictionStatic: 0.92,
+            restitution: 0.14,
+            density: 0.0024,
+            frictionAir: 0.022
+          });
+        }
+
+        Body.setPosition(compoundBody, { x, y });
+        Body.setAngle(compoundBody, angle);
+
+        const item = {
+          type,
+          body: compoundBody,
+          size,
+          hitRadius,
+          customImg: defaultImages[type],
+          worldSquash: 0,
+          worldSquashVel: 0,
+          hopPulse: 0,
+          hopPulseVel: 0
+        };
+
+        compoundBody.plugin = { item };
+        items.push(item);
+        Composite.add(engine.world, compoundBody);
+        selectedItem = item;
+        return item;
+      }
+
+      // 碰撞缓冲形变与接触点记录
+      const recentContacts = [];
+      Events.on(engine, 'collisionStart', (event) => {
+        for (const pair of event.pairs) {
+          const rootA = pair.bodyA.parent || pair.bodyA;
+          const rootB = pair.bodyB.parent || pair.bodyB;
+          const relVx = (rootA.velocity?.x || 0) - (rootB.velocity?.x || 0);
+          const relVy = (rootA.velocity?.y || 0) - (rootB.velocity?.y || 0);
+          const relSpeed = Math.hypot(relVx, relVy);
+          const verticalWeight = 0.5 + 0.5 * Math.abs(pair.collision?.normal?.y || 0.7);
+          const impact = Math.min(2.6, relSpeed * 0.19 * verticalWeight);
+
+          if (impact > 0.32) {
+            if (rootA.plugin?.item) rootA.plugin.item.worldSquashVel += impact;
+            if (rootB.plugin?.item) rootB.plugin.item.worldSquashVel += impact;
+          }
+
+          if (showHitbox && pair.collision?.supports?.length) {
+            for (const sup of pair.collision.supports) {
+              recentContacts.push({ x: sup.x, y: sup.y, life: 1.0 });
+            }
+            if (recentContacts.length > 36) {
+              recentContacts.splice(0, recentContacts.length - 36);
+            }
+          }
+        }
+      });
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        rebuildBounds();
+
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+        for (const it of items) {
+          const margin = it.size * 0.32;
+          const clampedX = Math.max(margin, Math.min(width - margin, it.body.position.x));
+          const clampedY = Math.max(ceilY + margin, Math.min(floorY - margin, it.body.position.y));
+          Body.setPosition(it.body, { x: clampedX, y: clampedY });
+        }
+      }
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      function initStarterTrio() {
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+        createPlushItem('doll', width * 0.34, Math.max(ceilY + 120, floorY - 125), 0.12);
+        createPlushItem('crab', width * 0.72, Math.max(ceilY + 90, floorY - 75), 0);
+        createPlushItem('heart', width * 0.66, Math.max(ceilY + 60, floorY - 185), -0.25);
+        selectedItem = items[0];
+      }
+
+      initStarterTrio();
+
+      // ========================================================================
+      // 重力倾斜感应模块（iOS requestPermission 支持 + 安全回退）
+      // ========================================================================
+      function handleOrientationEvent(e) {
+        if (!tiltState.enabled) return;
+        const beta = e.beta;
+        const gamma = e.gamma;
+        if (typeof beta !== 'number' || typeof gamma !== 'number') return;
+
+        if (!tiltState.hasSensorSignal) {
+          tiltState.hasSensorSignal = true;
+          if (tiltState.fallbackTimer) {
+            clearTimeout(tiltState.fallbackTimer);
+            tiltState.fallbackTimer = null;
+          }
+          hintText.textContent = '重力倾斜已生效 · 倾斜手机让玩偶滚动';
+        }
+
+        // 将左右倾斜 (gamma) 与前后/倒转倾斜 (beta) 映射为重力分量
+        const maxTilt = 45;
+        const clampedGamma = Math.max(-maxTilt, Math.min(maxTilt, gamma));
+        const clampedBeta = Math.max(-maxTilt, Math.min(maxTilt, beta));
+
+        const gx = (clampedGamma / maxTilt) * 1.2;
+        let gy = (clampedBeta / maxTilt) * 1.2;
+
+        // 手机接近水平桌面时保留适度向下重力，避免失重漂浮
+        if (Math.hypot(gx, gy) < 0.2) {
+          gy = 0.55;
+        }
+
+        tiltState.targetGx = Math.max(-1.35, Math.min(1.35, gx));
+        tiltState.targetGy = Math.max(-1.35, Math.min(1.35, gy));
+
+        for (const it of items) {
+          it.body.isSleeping = false;
+        }
+      }
+
+      function updateTiltButtonUI(isOn) {
+        tiltToggleBtn.textContent = isOn ? '重力倾斜: 开' : '重力倾斜: 关';
+        tiltToggleBtn.classList.toggle('bg-sky-600', isOn);
+        tiltToggleBtn.classList.toggle('text-white', isOn);
+        tiltToggleBtn.classList.toggle('border-sky-500/50', isOn);
+        tiltToggleBtn.classList.toggle('bg-white/90', !isOn);
+        tiltToggleBtn.classList.toggle('text-purple-950', !isOn);
+        tiltToggleBtn.classList.toggle('border-purple-200/80', !isOn);
+      }
+
+      function fallbackToStandardGravity(msg) {
+        tiltState.enabled = false;
+        tiltState.hasSensorSignal = false;
+        tiltState.targetGx = 0;
+        tiltState.targetGy = 1.05;
+        window.removeEventListener('deviceorientation', handleOrientationEvent);
+        if (tiltState.fallbackTimer) {
+          clearTimeout(tiltState.fallbackTimer);
+          tiltState.fallbackTimer = null;
+        }
+        updateTiltButtonUI(false);
+        if (msg) hintText.textContent = msg;
+      }
+
+      async function toggleTiltGravity() {
+        if (tiltState.enabled) {
+          fallbackToStandardGravity('已关闭重力倾斜，恢复默认向下重力');
+          return;
+        }
+
+        if (typeof window.DeviceOrientationEvent === 'undefined') {
+          fallbackToStandardGravity('当前设备不支持倾斜传感器，已保持默认重力');
+          return;
+        }
+
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const status = await DeviceOrientationEvent.requestPermission();
+            if (status !== 'granted') {
+              fallbackToStandardGravity('未授予方向传感器权限，已安全保持默认重力');
+              return;
+            }
+          }
+
+          tiltState.enabled = true;
+          tiltState.hasSensorSignal = false;
+          updateTiltButtonUI(true);
+          window.addEventListener('deviceorientation', handleOrientationEvent);
+          hintText.textContent = '已开启重力倾斜监听 · 倾斜手机测试滚动';
+
+          // 若在受限容器或桌面端 1.5 秒内无传感器数据，平滑回退而不报错
+          tiltState.fallbackTimer = setTimeout(() => {
+            if (tiltState.enabled && !tiltState.hasSensorSignal) {
+              fallbackToStandardGravity('未检测到传感器信号（桌面或内嵌预览），已保持默认重力');
+            }
+          }, 1500);
+        } catch (_) {
+          fallbackToStandardGravity('传感器访问受限，已安全保持默认重力');
+        }
+      }
+
+      tiltToggleBtn.addEventListener('click', toggleTiltGravity);
+
+      function stepGravity(dt) {
+        const alpha = 1 - Math.exp(-10 * dt);
+        tiltState.currentGx += (tiltState.targetGx - tiltState.currentGx) * alpha;
+        tiltState.currentGy += (tiltState.targetGy - tiltState.currentGy) * alpha;
+        engine.world.gravity.x = tiltState.currentGx;
+        engine.world.gravity.y = tiltState.currentGy;
+
+        const deg = (Math.atan2(tiltState.currentGy, tiltState.currentGx) * 180) / Math.PI - 90;
+        compassNeedle.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+      }
+
+      // ========================================================================
+      // 自建统一指针交互（零卡死，短戳微跳 + 弹簧钟摆拖拽）
+      // ========================================================================
+      function getCanvasPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      function hitTestItem(pt) {
+        const allBodies = items.map((it) => it.body);
+        const hits = Query.point(allBodies, pt);
+        if (hits.length > 0) {
+          const root = hits[0].parent || hits[0];
+          if (root.plugin?.item) return root.plugin.item;
+        }
+
+        let bestMatch = null;
+        let bestScore = Infinity;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          const dist = Math.hypot(pt.x - it.body.position.x, pt.y - it.body.position.y);
+          if (dist <= it.hitRadius && dist < bestScore) {
+            bestScore = dist;
+            bestMatch = it;
+          }
+        }
+        return bestMatch;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (pointerState.activeId !== null) return;
+        const pt = getCanvasPoint(e);
+        const target = hitTestItem(pt);
+        if (!target) return;
+
+        pointerState.activeId = e.pointerId;
+        pointerState.item = target;
+        pointerState.downTime = performance.now();
+        pointerState.startX = pt.x;
+        pointerState.startY = pt.y;
+        pointerState.currentX = pt.x;
+        pointerState.currentY = pt.y;
+        pointerState.movedDist = 0;
+        pointerState.isDragging = false;
+
+        const relWorld = Vector.sub(pt, target.body.position);
+        pointerState.localAnchor = Vector.rotate(relWorld, -target.body.angle);
+
+        selectedItem = target;
+        Body.setStatic(target.body, false);
+        target.body.isSleeping = false;
+
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch (_) {}
+
+        hintText.textContent = `已选中${MODEL_LABELS[target.type]} · 拖动摆姿势或松手轻戳`;
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== pointerState.activeId || !pointerState.item) return;
+        const pt = getCanvasPoint(e);
+        pointerState.movedDist += Math.hypot(pt.x - pointerState.currentX, pt.y - pointerState.currentY);
+        pointerState.currentX = pt.x;
+        pointerState.currentY = pt.y;
+
+        if (!pointerState.isDragging && pointerState.movedDist >= 8) {
+          pointerState.isDragging = true;
+        }
+      });
+
+      function handlePointerRelease(e) {
+        if (e.pointerId !== pointerState.activeId) return;
+        const item = pointerState.item;
+        const elapsed = performance.now() - pointerState.downTime;
+
+        if (item) {
+          const isQuickTap = !pointerState.isDragging && pointerState.movedDist < 8 && elapsed < 280;
+          if (isQuickTap) {
+            const tapOffsetX = pointerState.startX - item.body.position.x;
+            const hopVy = -6.5;
+            const hopVx = Math.max(-3.5, Math.min(3.5, -tapOffsetX * 0.04));
+            Body.setVelocity(item.body, {
+              x: item.body.velocity.x * 0.3 + hopVx,
+              y: hopVy
+            });
+            Body.setAngularVelocity(
+              item.body,
+              (Math.random() > 0.5 ? 1 : -1) * (0.11 + Math.random() * 0.07)
+            );
+            item.worldSquashVel += 2.2;
+            item.hopPulseVel += 2.6;
+            hintText.textContent = `戳中${MODEL_LABELS[item.type]}！Q弹微跳一下~`;
+          } else {
+            const vx = Math.max(-18, Math.min(18, item.body.velocity.x * 0.72));
+            const vy = Math.max(-18, Math.min(18, item.body.velocity.y * 0.72));
+            Body.setVelocity(item.body, { x: vx, y: vy });
+            hintText.textContent = `已放置${MODEL_LABELS[item.type]} · 可左/右转 30° 或晃一晃`;
+          }
+        }
+
+        try {
+          if (canvas.hasPointerCapture(e.pointerId)) {
+            canvas.releasePointerCapture(e.pointerId);
+          }
+        } catch (_) {}
+
+        pointerState.activeId = null;
+        pointerState.item = null;
+        pointerState.isDragging = false;
+      }
+
+      canvas.addEventListener('pointerup', handlePointerRelease);
+      canvas.addEventListener('pointercancel', handlePointerRelease);
+
+      function applyCustomDragSpring() {
+        if (!pointerState.isDragging || !pointerState.item) return;
+        const body = pointerState.item.body;
+
+        const rotatedAnchor = Vector.rotate(pointerState.localAnchor, body.angle);
+        const worldAnchor = Vector.add(body.position, rotatedAnchor);
+
+        const targetPos = {
+          x: Math.max(20, Math.min(width - 20, pointerState.currentX)),
+          y: Math.max(getCeilingY() + 14, Math.min(getFloorY() - 12, pointerState.currentY))
+        };
+        const delta = Vector.sub(targetPos, worldAnchor);
+
+        Body.setVelocity(body, {
+          x: body.velocity.x * 0.45 + delta.x * 0.26,
+          y: body.velocity.y * 0.45 + delta.y * 0.26
+        });
+
+        const torque = (rotatedAnchor.x * delta.y - rotatedAnchor.y * delta.x) * 0.000018;
+        Body.setAngularVelocity(body, body.angularVelocity * 0.82 + torque);
+      }
+
+      // ========================================================================
+      // 三款毛绒玩偶矢量绘图
+      // ========================================================================
+
+      // 1. 爱心玩偶（0.42x）
+      function drawPlushHeart(ctx, s) {
+        ctx.save();
+
+        const traceHeart = (scale) => {
+          ctx.beginPath();
+          ctx.moveTo(0, -s * 0.22 * scale);
+          ctx.bezierCurveTo(
+            -s * 0.16 * scale, -s * 0.44 * scale,
+            -s * 0.48 * scale, -s * 0.34 * scale,
+            -s * 0.46 * scale, -s * 0.04 * scale
+          );
+          ctx.bezierCurveTo(
+            -s * 0.44 * scale, s * 0.19 * scale,
+            -s * 0.16 * scale, s * 0.34 * scale,
+            0, s * 0.43 * scale
+          );
+          ctx.bezierCurveTo(
+            s * 0.16 * scale, s * 0.34 * scale,
+            s * 0.44 * scale, s * 0.19 * scale,
+            s * 0.46 * scale, -s * 0.04 * scale
+          );
+          ctx.bezierCurveTo(
+            s * 0.48 * scale, -s * 0.34 * scale,
+            s * 0.16 * scale, -s * 0.44 * scale,
+            0, -s * 0.22 * scale
+          );
+          ctx.closePath();
+        };
+
+        const outerGrad = ctx.createRadialGradient(-s * 0.1, -s * 0.12, s * 0.05, 0, 0, s * 0.52);
+        outerGrad.addColorStop(0, '#f05454');
+        outerGrad.addColorStop(0.62, '#dc3535');
+        outerGrad.addColorStop(1, '#b32424');
+
+        traceHeart(1.0);
+        ctx.fillStyle = outerGrad;
+        ctx.fill();
+
+        ctx.lineWidth = Math.max(1.8, s * 0.025);
+        ctx.strokeStyle = '#991b1b';
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(-s * 0.21, -s * 0.18, s * 0.11, s * 0.055, -0.45, 0, Math.PI * 2);
+        ctx.ellipse(s * 0.21, -s * 0.18, s * 0.11, s * 0.055, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(0, s * 0.03);
+        const innerGrad = ctx.createLinearGradient(0, -s * 0.18, 0, s * 0.22);
+        innerGrad.addColorStop(0, '#fbcfe8');
+        innerGrad.addColorStop(1, '#f4a9be');
+
+        traceHeart(0.48);
+        ctx.fillStyle = innerGrad;
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, s * 0.022);
+        ctx.strokeStyle = '#fce7f3';
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      // 2. 螃蟹玩偶（0.88x）
+      function drawPlushCrab(ctx, s) {
+        ctx.save();
+
+        const drawLeg = (lx, ly, w, h, fill) => {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.roundRect(lx - w * 0.5, ly, w, h, w * 0.45);
+          ctx.fill();
+          ctx.strokeStyle = '#27272a';
+          ctx.lineWidth = Math.max(1.5, s * 0.012);
+          ctx.stroke();
+        };
+
+        drawLeg(-s * 0.34, s * 0.08, s * 0.11, s * 0.19, '#3f3f46');
+        drawLeg(s * 0.34, s * 0.08, s * 0.11, s * 0.19, '#3f3f46');
+
+        const bodyGrad = ctx.createRadialGradient(-s * 0.08, -s * 0.16, s * 0.05, 0, 0, s * 0.5);
+        bodyGrad.addColorStop(0, '#787880');
+        bodyGrad.addColorStop(0.55, '#585860');
+        bodyGrad.addColorStop(1, '#3e3e45');
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.41, -s * 0.26, s * 0.82, s * 0.46, s * 0.22);
+        ctx.fill();
+        ctx.strokeStyle = '#27272a';
+        ctx.lineWidth = Math.max(2, s * 0.016);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(24, 24, 27, 0.38)';
+        ctx.lineWidth = Math.max(1.4, s * 0.011);
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.36, -s * 0.11);
+        ctx.quadraticCurveTo(0, -s * 0.16, s * 0.36, -s * 0.11);
+        ctx.moveTo(0, -s * 0.13);
+        ctx.lineTo(0, s * 0.12);
+        ctx.moveTo(-s * 0.34, s * 0.11);
+        ctx.quadraticCurveTo(0, s * 0.14, s * 0.34, s * 0.11);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.beginPath();
+        ctx.ellipse(0, -s * 0.18, s * 0.25, s * 0.045, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        [-s * 0.135, s * 0.135].forEach((ex) => {
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(ex, s * 0.01, s * 0.046, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = Math.max(1.4, s * 0.012);
+          ctx.stroke();
+        });
+
+        drawLeg(-s * 0.27, s * 0.11, s * 0.125, s * 0.21, '#52525b');
+        drawLeg(s * 0.27, s * 0.11, s * 0.125, s * 0.21, '#52525b');
+
+        ctx.restore();
+      }
+
+      // 3. 猫耳玩偶（1.50x）
+      function drawPlushDoll(ctx, s) {
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          ctx.translate(side * s * 0.22, -s * 0.34);
+          ctx.rotate(side * 0.28);
+          ctx.fillStyle = '#18181f';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.095, s * 0.15, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#c81e2b';
+          ctx.beginPath();
+          ctx.ellipse(0, s * 0.012, s * 0.048, s * 0.09, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        ctx.fillStyle = '#f8dfdc';
+        ctx.beginPath();
+        ctx.arc(-s * 0.085, s * 0.41, s * 0.055, 0, Math.PI * 2);
+        ctx.arc(s * 0.085, s * 0.41, s * 0.055, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#25242e';
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.165, s * 0.23, s * 0.33, s * 0.16, s * 0.045);
+        ctx.fill();
+
+        ctx.fillStyle = '#312e81';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.19, s * 0.04);
+        ctx.lineTo(s * 0.19, s * 0.04);
+        ctx.lineTo(s * 0.33, s * 0.29);
+        ctx.lineTo(-s * 0.33, s * 0.29);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = s * 0.046;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.fillStyle = '#6b21a8';
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.11, s * 0.05, s * 0.22, s * 0.19, s * 0.035);
+        ctx.fill();
+
+        ctx.fillStyle = '#fdeae8';
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.11, s * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.20, s * 0.28, Math.PI * 0.88, Math.PI * 2.12);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(244, 143, 165, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-s * 0.145, -s * 0.055, s * 0.042, s * 0.025, 0, 0, Math.PI * 2);
+        ctx.ellipse(s * 0.145, -s * 0.055, s * 0.042, s * 0.025, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#2596be';
+        ctx.beginPath();
+        ctx.arc(-s * 0.092, -s * 0.085, s * 0.045, 0, Math.PI * 2);
+        ctx.arc(s * 0.092, -s * 0.085, s * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-s * 0.105, -s * 0.098, s * 0.015, 0, Math.PI * 2);
+        ctx.arc(s * 0.079, -s * 0.098, s * 0.015, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#18181b';
+        ctx.lineWidth = Math.max(2, s * 0.017);
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.19, -s * 0.125);
+        ctx.lineTo(-s * 0.025, -s * 0.125);
+        ctx.moveTo(s * 0.025, -s * 0.125);
+        ctx.lineTo(s * 0.19, -s * 0.125);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#a85d56';
+        ctx.lineWidth = Math.max(1.5, s * 0.012);
+        ctx.beginPath();
+        ctx.arc(-s * 0.016, -s * 0.025, s * 0.016, 0, Math.PI);
+        ctx.arc(s * 0.016, -s * 0.025, s * 0.016, 0, Math.PI);
+        ctx.stroke();
+      }
+
+      // ========================================================================
+      // 主渲染循环（世界垂直重力轴受压形变 + 物理同步）
+      // ========================================================================
+      let lastTime = performance.now();
+
+      function renderLoop(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.033);
+        lastTime = now;
+
+        stepGravity(dt);
+        applyCustomDragSpring();
+        Engine.update(engine, dt * 1000);
+
+        ctx.clearRect(0, 0, width, height);
+
+        const floorY = getFloorY();
+        const ceilY = getCeilingY();
+        ctx.save();
+        ctx.fillStyle = 'rgba(109, 40, 217, 0.05)';
+        ctx.fillRect(0, floorY, width, height - floorY);
+        ctx.strokeStyle = 'rgba(109, 40, 217, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY);
+        ctx.lineTo(width, floorY);
+        ctx.moveTo(0, ceilY);
+        ctx.lineTo(width, ceilY);
+        ctx.stroke();
+        ctx.restore();
+
+        for (const item of items) {
+          const { body, size, type } = item;
+
+          // 计算来自上方堆叠玩偶的垂直压载
+          let aboveLoad = 0;
+          for (const other of items) {
+            if (other === item) continue;
+            const dx = Math.abs(other.body.position.x - body.position.x);
+            const dy = body.position.y - other.body.position.y;
+            const reachX = (size + other.size) * 0.26;
+            const minDy = (size + other.size) * 0.08;
+            const maxDy = (size + other.size) * 0.42;
+
+            if (dx < reachX && dy > minDy && dy < maxDy) {
+              const overlapFactor = 1 - dx / reachX;
+              const weightRatio = other.size / Math.max(1, size);
+              aboveLoad += 0.065 * overlapFactor * Math.min(1.6, weightRatio);
+            }
+          }
+          aboveLoad = Math.min(0.16, aboveLoad);
+
+          const squashAcc = (aboveLoad - item.worldSquash) * 170 - item.worldSquashVel * 13.5;
+          item.worldSquashVel += squashAcc * dt;
+          item.worldSquash += item.worldSquashVel * dt;
+
+          const pulseAcc = -item.hopPulse * 190 - item.hopPulseVel * 12;
+          item.hopPulseVel += pulseAcc * dt;
+          item.hopPulse += item.hopPulseVel * dt;
+
+          const netSquash = Math.max(-0.08, Math.min(0.18, item.worldSquash - item.hopPulse * 0.035));
+          const worldScaleY = 1 - netSquash;
+          const worldScaleX = 1 + netSquash * 0.65;
+
+          const distToFloor = Math.max(0, floorY - body.position.y);
+          const shadowRatio = Math.max(0.22, 1 - distToFloor / 360);
+          ctx.save();
+          ctx.fillStyle = `rgba(76, 29, 149, ${0.14 * shadowRatio})`;
+          ctx.beginPath();
+          ctx.ellipse(
+            body.position.x,
+            floorY + 2,
+            size * 0.34 * worldScaleX * shadowRatio,
+            Math.max(4, size * 0.04) * shadowRatio,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.restore();
+
+          if (item === selectedItem && items.length > 1) {
+            ctx.save();
+            ctx.translate(body.position.x, body.position.y);
+            ctx.strokeStyle = 'rgba(109, 40, 217, 0.36)';
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(0, 0, item.hitRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 先沿世界垂直重力轴受压变形，再按刚体角度旋转绘制
+          ctx.save();
+          ctx.translate(body.position.x, body.position.y);
+          ctx.scale(worldScaleX, worldScaleY);
+          ctx.rotate(body.angle);
+
+          if (item.customImg) {
+            const aspect = item.customImg.naturalWidth / Math.max(1, item.customImg.naturalHeight);
+            let drawW = size;
+            let drawH = size;
+            if (aspect >= 1) {
+              drawH = size / aspect;
+            } else {
+              drawW = size * aspect;
+            }
+            ctx.drawImage(item.customImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+          } else if (type === 'heart') {
+            drawPlushHeart(ctx, size);
+          } else if (type === 'crab') {
+            drawPlushCrab(ctx, size);
+          } else {
+            drawPlushDoll(ctx, size);
+          }
+          ctx.restore();
+
+          if (showHitbox) {
+            ctx.save();
+            const strokeColor =
+              type === 'heart'
+                ? 'rgba(225, 29, 72, 0.85)'
+                : type === 'crab'
+                ? 'rgba(15, 118, 110, 0.85)'
+                : 'rgba(109, 40, 217, 0.85)';
+            const fillColor =
+              type === 'heart'
+                ? 'rgba(225, 29, 72, 0.08)'
+                : type === 'crab'
+                ? 'rgba(15, 118, 110, 0.08)'
+                : 'rgba(109, 40, 217, 0.08)';
+            ctx.strokeStyle = strokeColor;
+            ctx.fillStyle = fillColor;
+            ctx.lineWidth = 1.6;
+
+            for (let i = 1; i < body.parts.length; i++) {
+              const verts = body.parts[i].vertices;
+              ctx.beginPath();
+              ctx.moveTo(verts[0].x, verts[0].y);
+              for (let j = 1; j < verts.length; j++) {
+                ctx.lineTo(verts[j].x, verts[j].y);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        if (showHitbox && recentContacts.length > 0) {
+          ctx.save();
+          for (let i = recentContacts.length - 1; i >= 0; i--) {
+            const c = recentContacts[i];
+            c.life -= dt * 1.8;
+            if (c.life <= 0) {
+              recentContacts.splice(i, 1);
+              continue;
+            }
+            ctx.fillStyle = `rgba(245, 158, 11, ${c.life})`;
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        if (pointerState.isDragging && pointerState.item) {
+          const body = pointerState.item.body;
+          const worldAnchor = Vector.add(body.position, Vector.rotate(pointerState.localAnchor, body.angle));
+          ctx.save();
+          ctx.strokeStyle = 'rgba(109, 40, 217, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pointerState.currentX, pointerState.currentY);
+          ctx.lineTo(worldAnchor.x, worldAnchor.y);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#6d28d9';
+          ctx.beginPath();
+          ctx.arc(pointerState.currentX, pointerState.currentY, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      requestAnimationFrame(renderLoop);
+
+      // ========================================================================
+      // 按钮交互控制
+      // ========================================================================
+      function handleSpawn(type) {
+        if (items.length >= MAX_ITEMS) {
+          hintText.textContent = `场内已达 ${MAX_ITEMS} 只上限，刷新页面可清空重来`;
+          return;
+        }
+        const randX = width * (0.24 + Math.random() * 0.52);
+        const randY = getCeilingY() + 75;
+        const randAngle = (Math.random() - 0.5) * Math.PI * 1.4;
+        createPlushItem(type, randX, randY, randAngle);
+        hintText.textContent = `已投放${MODEL_LABELS[type]}（共 ${items.length} 只）`;
+      }
+
+      spawnDollBtn.addEventListener('click', () => handleSpawn('doll'));
+      spawnCrabBtn.addEventListener('click', () => handleSpawn('crab'));
+      spawnHeartBtn.addEventListener('click', () => handleSpawn('heart'));
+
+      toggleHitboxBtn.addEventListener('click', () => {
+        showHitbox = !showHitbox;
+        toggleHitboxBtn.textContent = showHitbox ? '轮廓线: 开' : '轮廓线: 关';
+        toggleHitboxBtn.classList.toggle('bg-violet-700', showHitbox);
+        toggleHitboxBtn.classList.toggle('text-white', showHitbox);
+        toggleHitboxBtn.classList.toggle('bg-white/90', !showHitbox);
+        toggleHitboxBtn.classList.toggle('text-purple-950', !showHitbox);
+      });
+
+      function rotateSelectedBy30Deg(sign) {
+        if (!selectedItem) return;
+        const b = selectedItem.body;
+        b.isSleeping = false;
+        const deltaRad = sign * (Math.PI / 6);
+        const safeY = Math.max(
+          getCeilingY() + selectedItem.size * 0.42,
+          Math.min(b.position.y, getFloorY() - selectedItem.size * 0.42)
+        );
+        Body.setPosition(b, { x: b.position.x, y: safeY });
+        Body.setAngle(b, b.angle + deltaRad);
+        Body.setAngularVelocity(b, sign * 0.06);
+        Body.setVelocity(b, { x: b.velocity.x * 0.3, y: -1.8 });
+        selectedItem.hopPulseVel += 1.4;
+        hintText.textContent = `${MODEL_LABELS[selectedItem.type]}已${sign < 0 ? '左转' : '右转'} 30°`;
+      }
+
+      rotateLeftBtn.addEventListener('click', () => rotateSelectedBy30Deg(-1));
+      rotateRightBtn.addEventListener('click', () => rotateSelectedBy30Deg(1));
+
+      shakeBtn.addEventListener('click', () => {
+        for (const it of items) {
+          it.body.isSleeping = false;
+          Body.setVelocity(it.body, {
+            x: (Math.random() - 0.5) * 14,
+            y: -7.5 - Math.random() * 5.5
+          });
+          Body.setAngularVelocity(it.body, (Math.random() - 0.5) * 0.26);
+        }
+        hintText.textContent = '晃动了一下，观察大小玩偶碰撞与堆叠！';
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          if (selectedItem) {
+            selectedItem.customImg = img;
+            defaultImages[selectedItem.type] = img;
+            hintText.textContent = `已替换${MODEL_LABELS[selectedItem.type]}贴图！`;
+          }
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+        fileInput.value = '';
+      });
+    })();
+  </script>
+</body>
+</html>
