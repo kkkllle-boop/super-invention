@@ -19,7 +19,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 25%, #fdfbf7 0%, #f1ece1 65%, #e5decb 100%);
+      background: #0A090C;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
       touch-action: none;
     }
@@ -31,6 +31,7 @@
       touch-action: none;
     }
 
+    /* 顶部栏 */
     .top-bar {
       position: fixed;
       top: max(12px, env(safe-area-inset-top));
@@ -38,33 +39,40 @@
       right: 12px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       pointer-events: none;
       z-index: 20;
       gap: 8px;
     }
 
-    .badge-group {
+    .top-left-group {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-start;
       gap: 8px;
       pointer-events: auto;
     }
 
+    .top-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
     .pill-btn {
       appearance: none;
-      border: 1px solid rgba(90, 74, 58, 0.16);
-      background: rgba(255, 253, 249, 0.88);
+      border: 1px solid rgba(201, 142, 255, 0.28);
+      background: rgba(20, 15, 30, 0.78);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      color: #4a3b2c;
+      color: #f3e8ff;
       font-size: 13px;
       font-weight: 600;
       padding: 8px 13px;
       border-radius: 999px;
-      box-shadow: 0 4px 12px rgba(74, 59, 44, 0.08);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
       white-space: nowrap;
     }
 
@@ -73,64 +81,52 @@
     }
 
     .pill-btn.active {
-      background: #4a3b2c;
-      color: #fffdf9;
-      border-color: #4a3b2c;
+      background: #C98EFF;
+      color: #0A090C;
+      border-color: #C98EFF;
     }
 
-    .bottom-dock {
-      position: fixed;
-      bottom: max(14px, env(safe-area-inset-bottom));
-      left: 12px;
-      right: 12px;
+    /* 顶部中间：2.0 敞开纸盒子（开口向下） */
+    .box-spawner-wrap {
+      pointer-events: auto;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      pointer-events: none;
-      z-index: 20;
+      margin-right: 4px;
     }
 
-    .dock-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      pointer-events: auto;
-      max-width: 100%;
-    }
-
-    .action-btn {
+    #box-spawner {
       appearance: none;
-      border: 1px solid rgba(90, 74, 58, 0.16);
-      background: rgba(255, 253, 249, 0.92);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: #3f3124;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 9px 13px;
-      border-radius: 14px;
-      box-shadow: 0 4px 14px rgba(74, 59, 44, 0.1);
+      border: none;
+      background: transparent;
+      padding: 0;
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease;
-      display: inline-flex;
+      outline: none;
+      display: flex;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
+      width: 96px;
+      height: 76px;
+      transform-origin: 50% 25%;
+      transition: transform 0.12s ease;
     }
 
-    .action-btn:active {
-      transform: scale(0.94);
-      background: #efe6d5;
+    #box-spawner.squishing {
+      transform: scaleX(1.18) scaleY(0.76);
+    }
+
+    #box-spawner:active {
+      transform: scaleX(1.14) scaleY(0.82);
     }
 
     .hint-toast {
       position: fixed;
-      top: calc(max(12px, env(safe-area-inset-top)) + 48px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 88px);
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(63, 49, 36, 0.84);
-      color: #fffdf9;
+      background: rgba(24, 16, 38, 0.9);
+      border: 1px solid rgba(201, 142, 255, 0.35);
+      color: #f5ebff;
       font-size: 12px;
       padding: 6px 14px;
       border-radius: 999px;
@@ -150,29 +146,38 @@
   <canvas id="world-canvas"></canvas>
 
   <div class="top-bar">
-    <div class="badge-group">
+    <div class="top-left-group">
       <button id="btn-gyro" class="pill-btn">重力感应: 关</button>
+      <div class="top-sub-row">
+        <button id="btn-shake" class="pill-btn">晃一晃</button>
+        <button id="btn-reset" class="pill-btn">重置</button>
+      </div>
     </div>
-    <div class="badge-group">
-      <button id="btn-hitbox" class="pill-btn">轮廓线: 关</button>
-      <button id="btn-reset" class="pill-btn">重置</button>
+
+    <div class="box-spawner-wrap">
+      <button id="box-spawner" aria-label="点击纸盒子随机蹦出模型" title="点击纸盒子随机蹦出模型">
+        <!-- 2.0 版敞开纸盒子（开口向下） -->
+        <svg viewBox="0 0 120 96" width="96" height="76" overflow="visible">
+          <!-- 开口向下的内腔阴影 -->
+          <path d="M24 18 L96 18 L104 68 L16 68 Z" fill="#231236" stroke="#c98eff" stroke-opacity="0.45" stroke-width="2" />
+          <!-- 纸箱主体（开口朝下，下方敞开） -->
+          <path d="M22 16 L98 16 L108 62 L84 62 L80 42 L40 42 L36 62 L12 62 Z"
+                fill="#7b589c" stroke="#d8adff" stroke-width="2.2" stroke-linejoin="round" />
+          <!-- 顶部封底折痕与纸板纹理线 -->
+          <path d="M24 22 L96 22" stroke="#e9c8ff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" />
+          <line x1="60" y1="16" x2="60" y2="42" stroke="#3c2257" stroke-width="2" />
+          <!-- 向下张开的左右底 flap 襟翼 -->
+          <path d="M12 62 L28 78 L40 62 Z" fill="#9c72c4" stroke="#e2c2ff" stroke-width="1.8" stroke-linejoin="round" />
+          <path d="M108 62 L92 78 L80 62 Z" fill="#9c72c4" stroke="#e2c2ff" stroke-width="1.8" stroke-linejoin="round" />
+          <!-- 2.0 徽标 -->
+          <rect x="44" y="24" width="32" height="14" rx="7" fill="#130b1f" stroke="#c98eff" stroke-opacity="0.7" stroke-width="1.3" />
+          <text x="60" y="34" text-anchor="middle" fill="#e8c7ff" font-size="9.5" font-weight="700" letter-spacing="0.5">2.0</text>
+        </svg>
+      </button>
     </div>
   </div>
 
   <div id="hint-toast" class="hint-toast"></div>
-
-  <div class="bottom-dock">
-    <div class="dock-row">
-      <button class="action-btn" data-spawn="doll">+ 玩偶</button>
-      <button class="action-btn" data-spawn="crab">+ 螃蟹</button>
-      <button class="action-btn" data-spawn="heart">+ 爱心</button>
-    </div>
-    <div class="dock-row">
-      <button id="btn-rot-left" class="action-btn">↺ 左转</button>
-      <button id="btn-rot-right" class="action-btn">↻ 右转</button>
-      <button id="btn-shake" class="action-btn">晃一晃</button>
-    </div>
-  </div>
 
   <script>
     const { Engine, World, Bodies, Body, Events, Query } = Matter;
@@ -213,12 +218,13 @@
     world.gravity.y = 1.05;
 
     let walls = [];
+    const FLOOR_OFFSET = 32;
+
     function buildWalls() {
       if (walls.length) World.remove(world, walls);
       const t = 120;
-      const floorOffset = 104;
       walls = [
-        Bodies.rectangle(width / 2, height - floorOffset + t / 2, width + t * 2, t, {
+        Bodies.rectangle(width / 2, height - FLOOR_OFFSET + t / 2, width + t * 2, t, {
           isStatic: true,
           friction: 0.75,
           restitution: 0.15,
@@ -280,23 +286,23 @@
     const crabFallback = createOffscreenSprite(360, (g, s) => {
       const cx = s / 2;
       const cy = s / 2 + 6;
-      g.fillStyle = '#4c4e50';
+      g.fillStyle = '#5c5e62';
       [cx - 115, cx + 115].forEach(lx => {
         g.beginPath();
         g.roundRect(lx - 18, cy + 28, 36, 56, 16);
         g.fill();
       });
       const bodyGrad = g.createRadialGradient(cx - 25, cy - 45, 20, cx, cy, 145);
-      bodyGrad.addColorStop(0, '#787a7d');
-      bodyGrad.addColorStop(0.55, '#5d5f62');
-      bodyGrad.addColorStop(1, '#45474a');
+      bodyGrad.addColorStop(0, '#898c91');
+      bodyGrad.addColorStop(0.55, '#6b6e73');
+      bodyGrad.addColorStop(1, '#505256');
       g.fillStyle = bodyGrad;
       g.beginPath();
       g.ellipse(cx, cy - 4, 134, 96, 0, 0, Math.PI * 2);
       g.fill();
       addPlushGrain(g, cx, cy - 4, 125, 0.07);
       [cx - 88, cx + 88].forEach(lx => {
-        g.fillStyle = '#585a5d';
+        g.fillStyle = '#65686d';
         g.beginPath();
         g.roundRect(lx - 22, cy + 24, 44, 68, 18);
         g.fill();
@@ -360,7 +366,7 @@
       img.onerror = () => {
         img.ready = false;
       };
-      img.src = `${src}?v=2`;
+      img.src = `${src}?v=3`;
       return { img, fallback: fallbackCanvas };
     }
 
@@ -383,7 +389,6 @@
     // =========================================================
     const toys = [];
     let selectedToy = null;
-    let showHitboxes = false;
 
     let holdTargetToy = null;
     let holdStartTime = 0;
@@ -574,10 +579,10 @@
     }
 
     // =========================================================
-    // 4. 长按碎裂分裂（已加快至 2100ms，10px 原地蓄力容差）
+    // 4. 长按碎裂分裂（2100ms，10px 原地蓄力容差）+ 防卡死指针控制
     // =========================================================
     const LONG_PRESS_MS = 2100;
-    const HOLD_TOLERANCE_PX = 20;
+    const HOLD_TOLERANCE_PX = 10;
     const MAX_TOYS = 18;
 
     let activePointerId = null;
@@ -589,8 +594,8 @@
 
     function clampSpawnPos(x, y) {
       const marginX = 56;
-      const topMargin = 88;
-      const bottomMargin = height - 140;
+      const topMargin = 96;
+      const bottomMargin = height - 80;
       return {
         x: Math.max(marginX, Math.min(width - marginX, x)),
         y: Math.max(topMargin, Math.min(bottomMargin, y))
@@ -872,32 +877,36 @@
     });
 
     // =========================================================
-    // 6. 按钮交互
+    // 6. 2.0 纸盒子随机出模 + 晃一晃 + 重置
     // =========================================================
-    document.querySelectorAll('[data-spawn]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (toys.length >= MAX_TOYS) {
-          showToast(`实验台玩偶已满 ${MAX_TOYS} 只，先点重置吧`);
-          return;
-        }
-        const type = btn.getAttribute('data-spawn');
-        const spawnX = width * (0.28 + Math.random() * 0.44);
-        const spawnY = Math.max(95, height * 0.16);
-        const created = createToy(type, spawnX, spawnY);
-        Body.setAngularVelocity(created.body, (Math.random() - 0.5) * 0.08);
+    const boxSpawner = document.getElementById('box-spawner');
+    const spawnPool = ['doll', 'crab', 'heart'];
+
+    boxSpawner.addEventListener('click', () => {
+      // 受挤压回弹动画
+      boxSpawner.classList.remove('squishing');
+      void boxSpawner.offsetWidth;
+      boxSpawner.classList.add('squishing');
+      setTimeout(() => boxSpawner.classList.remove('squishing'), 180);
+
+      if (toys.length >= MAX_TOYS) {
+        showToast(`实验台玩偶已满 ${MAX_TOYS} 只，先点重置吧`);
+        return;
+      }
+
+      const rect = boxSpawner.getBoundingClientRect();
+      const dropX = rect.left + rect.width * 0.5 + (Math.random() - 0.5) * 16;
+      const dropY = rect.bottom + 14;
+      const randomType = spawnPool[Math.floor(Math.random() * spawnPool.length)];
+      const created = createToy(randomType, dropX, dropY);
+
+      // 开口向下蹦出：给向下的轻弹初速与轻微水平偏置
+      Body.setVelocity(created.body, {
+        x: (Math.random() - 0.5) * 3.2,
+        y: 3.6 + Math.random() * 1.4
       });
-    });
-
-    document.getElementById('btn-rot-left').addEventListener('click', () => {
-      if (!selectedToy) return;
-      Body.setAngle(selectedToy.body, selectedToy.body.angle - Math.PI / 6);
-      Body.setAngularVelocity(selectedToy.body, 0);
-    });
-
-    document.getElementById('btn-rot-right').addEventListener('click', () => {
-      if (!selectedToy) return;
-      Body.setAngle(selectedToy.body, selectedToy.body.angle + Math.PI / 6);
-      Body.setAngularVelocity(selectedToy.body, 0);
+      Body.setAngularVelocity(created.body, (Math.random() - 0.5) * 0.12);
+      created.squishVel += 0.12 * SQUISH_BOOST;
     });
 
     document.getElementById('btn-shake').addEventListener('click', () => {
@@ -911,27 +920,53 @@
       });
     });
 
-    const btnHitbox = document.getElementById('btn-hitbox');
-    btnHitbox.addEventListener('click', () => {
-      showHitboxes = !showHitboxes;
-      btnHitbox.textContent = showHitboxes ? '轮廓线: 开' : '轮廓线: 关';
-      btnHitbox.classList.toggle('active', showHitboxes);
-    });
-
     document.getElementById('btn-reset').addEventListener('click', () => {
       initScene();
       showToast('已重置实验台');
     });
 
     // =========================================================
-    // 7. 渲染循环（世界垂直重力轴受压 -> 再旋转绘制 + 长按蓄力环）
+    // 7. 黑紫渐变动态背景 + 渲染循环（无贴图光效）
     // =========================================================
-    function drawFloorShadow() {
-      const floorY = height - 104;
+    function drawDynamicPurpleBlackBackground(now) {
+      const t = now * 0.0006;
+
+      // 霓虹黑 (#0A090C) 在上，明亮香芋紫 (#C98EFF) 在下（紫色占比较少且亮）
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0.0, '#0A090C');
+      bgGrad.addColorStop(0.62, '#110D1B');
+      bgGrad.addColorStop(0.78, '#3C225E');
+      bgGrad.addColorStop(0.90, '#965CE0');
+      bgGrad.addColorStop(1.0, '#C98EFF');
+
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // 底部明亮香芋紫动态柔光波动（仅纯动态背景，无交互）
+      const waveX1 = width * (0.35 + Math.sin(t) * 0.12);
+      const waveY1 = height * (0.90 + Math.cos(t * 0.8) * 0.025);
+      const rad1 = Math.max(width, height) * 0.36;
+      const glow1 = ctx.createRadialGradient(waveX1, waveY1, 10, waveX1, waveY1, rad1);
+      glow1.addColorStop(0, 'rgba(201, 142, 255, 0.42)');
+      glow1.addColorStop(0.6, 'rgba(201, 142, 255, 0.12)');
+      glow1.addColorStop(1, 'rgba(201, 142, 255, 0)');
+      ctx.fillStyle = glow1;
+      ctx.fillRect(0, 0, width, height);
+
+      const waveX2 = width * (0.72 + Math.cos(t * 0.7) * 0.14);
+      const waveY2 = height * (0.93 + Math.sin(t * 1.1) * 0.02);
+      const rad2 = Math.max(width, height) * 0.28;
+      const glow2 = ctx.createRadialGradient(waveX2, waveY2, 8, waveX2, waveY2, rad2);
+      glow2.addColorStop(0, 'rgba(224, 182, 255, 0.35)');
+      glow2.addColorStop(1, 'rgba(201, 142, 255, 0)');
+      ctx.fillStyle = glow2;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function drawFloorLine() {
+      const floorY = height - FLOOR_OFFSET;
       ctx.save();
-      ctx.fillStyle = 'rgba(120, 102, 82, 0.12)';
-      ctx.fillRect(0, floorY, width, height - floorY);
-      ctx.strokeStyle = 'rgba(120, 102, 82, 0.25)';
+      ctx.strokeStyle = 'rgba(232, 198, 255, 0.45)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(0, floorY);
@@ -952,7 +987,8 @@
       updateSquishPhysics();
 
       ctx.clearRect(0, 0, width, height);
-      drawFloorShadow();
+      drawDynamicPurpleBlackBackground(now);
+      drawFloorLine();
 
       const gravMag = Math.hypot(world.gravity.x, world.gravity.y);
       const gravAngle = gravMag > 0.05 ? Math.atan2(world.gravity.y, world.gravity.x) - Math.PI / 2 : 0;
@@ -960,31 +996,6 @@
       for (const t of toys) {
         const b = t.body;
         const pos = b.position;
-
-        const floorY = height - 104;
-        const distToFloor = Math.max(0, floorY - pos.y);
-        if (distToFloor < 220) {
-          const shadowAlpha = (1 - distToFloor / 220) * 0.18;
-          const shadowW = t.renderW * 0.42 * (1 - distToFloor / 400);
-          ctx.save();
-          ctx.fillStyle = `rgba(74, 59, 44, ${shadowAlpha.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.ellipse(pos.x, floorY + 2, shadowW, 7, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-
-        if (t === selectedToy) {
-          ctx.save();
-          ctx.translate(pos.x, pos.y);
-          ctx.strokeStyle = 'rgba(217, 119, 6, 0.35)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([5, 5]);
-          ctx.beginPath();
-          ctx.arc(0, 0, Math.max(t.renderW, t.renderH) * 0.48, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
 
         const isHoldingThis = holdActive && holdTargetToy === t && holdProgress > 0;
         const holdPulse = isHoldingThis ? Math.sin(now * 0.035) * 2.2 * holdProgress : 0;
@@ -1014,38 +1025,18 @@
           ctx.save();
           ctx.translate(pos.x, pos.y);
 
-          ctx.strokeStyle = 'rgba(74, 59, 44, 0.16)';
+          ctx.strokeStyle = 'rgba(243, 232, 255, 0.24)';
           ctx.lineWidth = 4;
           ctx.beginPath();
           ctx.arc(0, 0, radius, 0, Math.PI * 2);
           ctx.stroke();
 
-          ctx.strokeStyle = t.type === 'doll' ? '#d97706' : '#e11d48';
+          ctx.strokeStyle = '#C98EFF';
           ctx.lineWidth = 4.5;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * holdProgress);
           ctx.stroke();
-          ctx.restore();
-        }
-
-        if (showHitboxes) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(220, 38, 38, 0.78)';
-          ctx.fillStyle = 'rgba(220, 38, 38, 0.12)';
-          ctx.lineWidth = 1.6;
-          const parts = b.parts.slice(1);
-          for (const part of parts) {
-            ctx.beginPath();
-            const verts = part.vertices;
-            ctx.moveTo(verts[0].x, verts[0].y);
-            for (let j = 1; j < verts.length; j++) {
-              ctx.lineTo(verts[j].x, verts[j].y);
-            }
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
           ctx.restore();
         }
       }
