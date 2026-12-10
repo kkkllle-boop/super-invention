@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>2D 毛绒玩偶物理实验台</title>
+  <title>Heinrich's Plush Laboratory</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
   <style>
     * {
@@ -281,7 +281,8 @@
       '长按玩偶有惊喜哦～',
       '不喜欢的玩偶就点击消除吧！',
       '点击右上角让盒子吐出更多玩偶。',
-      '打开重力感应后试着晃动手机～'
+      '打开重力感应后试着晃动手机～' ,
+      '记得打开声音哦~',
     ];
     let tipIndex = 0;
     const tipTimer = setInterval(() => {
@@ -300,7 +301,7 @@
     let splashProgress = 0;
     let splashFinished = false;
     let loadedSpriteCount = 0;
-    const TOTAL_SPRITES = 6; // crab, heart, doll, doll_variant1, doll_variant2, bg_logo
+    const TOTAL_SPRITES = 6;
     const splashStartTime = performance.now();
 
     function setupSplashCanvas() {
@@ -525,7 +526,7 @@
     });
 
     // =========================================================
-    // 1. 外部贴图加载（约定文件名：doll.png / doll_variant1.png / doll_variant2.png / crab.png / heart.png / bg_logo.png）
+    // 1. 外部贴图加载与玩偶人声 + Web Audio 合成音效
     // =========================================================
     function createOffscreenSprite(size, drawFn) {
       const c = document.createElement('canvas');
@@ -641,7 +642,7 @@
         img.ready = false;
         markDone();
       };
-      img.src = `${src}?v=7`;
+      img.src = `${src}?v=8`;
       return { img, fallback: fallbackCanvas };
     }
 
@@ -652,8 +653,191 @@
     const dollVariant2Sprite = loadExternalSprite('./doll_variant2.png', dollFallback);
     const bgLogoSprite = loadExternalSprite('./bg_logo.png', null);
 
-    // 三款玩偶贴图池（随机抽取其中一款绑定到玩偶实例）
-    const dollSkinPool = [dollBaseSprite, dollVariant1Sprite, dollVariant2Sprite];
+    // 三款玩偶贴图与对应人声映射
+    const dollSkinPool = [
+      { key: 'base', sprite: dollBaseSprite, voiceSrc: './voice_doll.mp3' },
+      { key: 'v1', sprite: dollVariant1Sprite, voiceSrc: './voice_doll1.mp3' },
+      { key: 'v2', sprite: dollVariant2Sprite, voiceSrc: './voice_doll2.mp3' }
+    ];
+
+    const voiceElements = {};
+    for (const item of dollSkinPool) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.volume = 0.85;
+      audio.src = `${item.voiceSrc}?v=8`;
+      audio.addEventListener('error', () => {
+        audio._failed = true;
+      });
+      voiceElements[item.key] = audio;
+    }
+
+    let lastVoicePlayTime = 0;
+    function playDollVoice(skinKey) {
+      const now = performance.now();
+      if (now - lastVoicePlayTime < 90) return;
+      lastVoicePlayTime = now;
+
+      const baseAudio = voiceElements[skinKey] || voiceElements.base;
+      if (!baseAudio || baseAudio._failed) return;
+
+      try {
+        const clip = baseAudio.cloneNode();
+        clip.volume = 0.85;
+        clip.playbackRate = 0.96 + Math.random() * 0.08;
+        clip.play().catch(() => {});
+      } catch (_) {}
+    }
+
+    // Web Audio 合成音效层（螃蟹、爱心、纸盒出模、碎裂、消除、晃一晃、按钮）
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          audioCtx = new Ctx();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    const sfx = {
+      crabClick() {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.085);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      },
+
+      heartClick() {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.13, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      },
+
+      boxPop() {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(590, now + 0.12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      },
+
+      shatter() {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const notes = [660, 520, 390];
+        notes.forEach((freq, idx) => {
+          const t0 = now + idx * 0.032;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t0);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.65, t0 + 0.07);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.11, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.085);
+        });
+      },
+
+      vanish() {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(740, now);
+        osc.frequency.exponentialRampToValueAtTime(210, now + 0.16);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      },
+
+      shake() {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const t0 = now + i * 0.045;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320 + i * 75, t0);
+          osc.frequency.exponentialRampToValueAtTime(220, t0 + 0.04);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.08, t0 + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.045);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.05);
+        }
+      },
+
+      buttonTap(pitch = 480) {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 1.18, now + 0.055);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.07, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+    };
 
     function pickRandomDollSkin() {
       return dollSkinPool[Math.floor(Math.random() * dollSkinPool.length)];
@@ -666,8 +850,8 @@
       if (toyObj.type === 'heart') {
         return heartSprite.img.ready ? heartSprite.img : heartSprite.fallback;
       }
-      const skin = toyObj.skin || dollBaseSprite;
-      return skin.img.ready ? skin.img : skin.fallback;
+      const sp = toyObj.skin?.sprite || dollBaseSprite;
+      return sp.img.ready ? sp.img : sp.fallback;
     }
 
     // =========================================================
@@ -867,7 +1051,7 @@
       selectedToy = null;
       clearHoldState();
 
-      createToy('doll', width * 0.5, height * 0.34, dollBaseSprite);
+      createToy('doll', width * 0.5, height * 0.34, dollSkinPool[0]);
       createToy('crab', width * 0.26, height * 0.56);
       createToy('heart', width * 0.74, height * 0.58);
       syncRemainingCount();
@@ -952,12 +1136,14 @@
     }
 
     btnDeleteMode.addEventListener('click', () => {
+      sfx.buttonTap(540);
       if (!deleteMode) {
         setDeleteMode(true);
       }
     });
 
     btnStopDelete.addEventListener('click', () => {
+      sfx.buttonTap(420);
       if (deleteMode) {
         setDeleteMode(false);
       }
@@ -989,6 +1175,7 @@
       const type = toyObj.type;
 
       if (type === 'heart') {
+        sfx.heartClick();
         toyObj.squishVel += 0.24 * SQUISH_BOOST;
         Body.setVelocity(toyObj.body, {
           x: (Math.random() - 0.5) * 2.5,
@@ -1003,6 +1190,7 @@
           return;
         }
         removeToy(toyObj);
+        sfx.shatter();
 
         const leftPos = clampSpawnPos(x - 42, y - 6);
         const rightPos = clampSpawnPos(x + 42, y - 6);
@@ -1025,6 +1213,7 @@
           return;
         }
         removeToy(toyObj);
+        sfx.shatter();
 
         const pLeft = clampSpawnPos(x - 52, y + 12);
         const pRight = clampSpawnPos(x + 52, y + 12);
@@ -1043,6 +1232,23 @@
         h1.squishVel += 0.14 * SQUISH_BOOST;
         h2.squishVel += 0.14 * SQUISH_BOOST;
         h3.squishVel += 0.14 * SQUISH_BOOST;
+      }
+    }
+
+    function triggerTapFeedback(toyObj) {
+      Body.setVelocity(toyObj.body, {
+        x: (Math.random() - 0.5) * 2.2,
+        y: -5.2
+      });
+      Body.setAngularVelocity(toyObj.body, (Math.random() - 0.5) * 0.14);
+      toyObj.squishVel += 0.16 * SQUISH_BOOST;
+
+      if (toyObj.type === 'doll') {
+        playDollVoice(toyObj.skin?.key || 'base');
+      } else if (toyObj.type === 'crab') {
+        sfx.crabClick();
+      } else if (toyObj.type === 'heart') {
+        sfx.heartClick();
       }
     }
 
@@ -1110,6 +1316,7 @@
 
     canvas.addEventListener('pointerdown', (e) => {
       if (!splashFinished) return;
+      getAudioCtx();
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -1124,6 +1331,7 @@
           const vRad = Math.max(victim.renderW, victim.renderH) * 0.45;
           removeToy(victim);
           spawnVanishParticles(vx, vy, vRad);
+          sfx.vanish();
         }
         return;
       }
@@ -1193,12 +1401,7 @@
       clearHoldState();
 
       if (draggedToy && !pointerMoved && !wasHoldTriggered && toys.includes(draggedToy)) {
-        Body.setVelocity(draggedToy.body, {
-          x: (Math.random() - 0.5) * 2.2,
-          y: -5.2
-        });
-        Body.setAngularVelocity(draggedToy.body, (Math.random() - 0.5) * 0.14);
-        draggedToy.squishVel += 0.16 * SQUISH_BOOST;
+        triggerTapFeedback(draggedToy);
       }
       try {
         canvas.releasePointerCapture(e.pointerId);
@@ -1251,6 +1454,7 @@
     }
 
     btnGyro.addEventListener('click', async () => {
+      sfx.buttonTap(500);
       if (gyroEnabled) {
         gyroEnabled = false;
         window.removeEventListener('deviceorientation', handleOrientation);
@@ -1283,12 +1487,11 @@
     });
 
     // =========================================================
-    // 6. 敞开纸盒子加权随机出模（调高玩偶出现比率）+ 晃一晃 + 重置
+    // 6. 敞开纸盒子加权随机出模 + 晃一晃 + 重置
     // =========================================================
     const boxSpawner = document.getElementById('box-spawner');
 
     function pickWeightedSpawnType() {
-      // 玩偶 55%，螃蟹 22.5%，爱心 22.5%
       const r = Math.random();
       if (r < 0.55) return 'doll';
       if (r < 0.775) return 'crab';
@@ -1296,16 +1499,19 @@
     }
 
     boxSpawner.addEventListener('click', () => {
+      getAudioCtx();
       boxSpawner.classList.remove('squishing');
       void boxSpawner.offsetWidth;
       boxSpawner.classList.add('squishing');
       setTimeout(() => boxSpawner.classList.remove('squishing'), 180);
 
       if (toys.length >= MAX_TOYS) {
+        sfx.buttonTap(360);
         showToast(`实验台玩偶已满 ${MAX_TOYS} 只，先点重置吧`);
         return;
       }
 
+      sfx.boxPop();
       const rect = boxSpawner.getBoundingClientRect();
       const dropX = rect.left + rect.width * 0.5 + (Math.random() - 0.5) * 16;
       const dropY = rect.bottom + 14;
@@ -1321,6 +1527,7 @@
     });
 
     document.getElementById('btn-shake').addEventListener('click', () => {
+      sfx.shake();
       toys.forEach(t => {
         Body.setVelocity(t.body, {
           x: (Math.random() - 0.5) * 14,
@@ -1332,12 +1539,13 @@
     });
 
     document.getElementById('btn-reset').addEventListener('click', () => {
+      sfx.buttonTap(460);
       initScene();
       showToast('已重置实验台');
     });
 
     // =========================================================
-    // 7. 黑紫渐变动态背景 + 背景居中轻微缓慢浮动 + 渲染循环
+    // 7. 黑紫渐变动态背景 + 背景徽标居中缓慢浮动 + 渲染循环
     // =========================================================
     function drawDynamicPurpleBlackBackground(now) {
       const t = now * 0.0006;
@@ -1372,24 +1580,24 @@
       ctx.fillRect(0, 0, width, height);
     }
 
-    function drawFloatingBackgroundVariant2(now) {
-      const bgImg = dollVariant2Sprite.img.ready ? dollVariant2Sprite.img : null;
-      if (!bgImg) return;
+    function drawFloatingBackgroundLogo(now) {
+      const logoImg = bgLogoSprite.img.ready ? bgLogoSprite.img : null;
+      if (!logoImg) return;
 
-      const slowT = now * 0.00055;
-      const driftX = Math.sin(slowT * 0.8) * 6;
-      const driftY = Math.cos(slowT) * 9;
-      const tilt = Math.sin(slowT * 0.65) * 0.022;
+      const slowT = now * 0.0005;
+      const driftX = Math.sin(slowT * 0.75) * 6;
+      const driftY = Math.cos(slowT) * 8;
+      const tilt = Math.sin(slowT * 0.6) * 0.018;
 
-      const targetW = Math.min(width * 0.46, height * 0.34, 240);
-      const aspect = bgImg.naturalHeight / bgImg.naturalWidth || 1.35;
+      const targetW = Math.min(width * 0.72, 340);
+      const aspect = logoImg.naturalHeight / logoImg.naturalWidth || 0.36;
       const targetH = targetW * aspect;
 
       ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.translate(width * 0.5 + driftX, height * 0.46 + driftY);
+      ctx.globalAlpha = 0.24;
+      ctx.translate(width * 0.5 + driftX, height * 0.44 + driftY);
       ctx.rotate(tilt);
-      ctx.drawImage(bgImg, -targetW / 2, -targetH / 2, targetW, targetH);
+      ctx.drawImage(logoImg, -targetW / 2, -targetH / 2, targetW, targetH);
       ctx.restore();
     }
 
@@ -1427,7 +1635,7 @@
 
       ctx.clearRect(0, 0, width, height);
       drawDynamicPurpleBlackBackground(now);
-      drawFloatingBackgroundVariant2(now);
+      drawFloatingBackgroundLogo(now);
       drawFloorLine();
 
       const gravMag = Math.hypot(world.gravity.x, world.gravity.y);
