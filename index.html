@@ -31,6 +31,50 @@
       touch-action: none;
     }
 
+    /* =========================================================
+       全屏遮盖启动页（完全遮挡初始模型加载阶段）
+       ========================================================= */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(180deg, #0A090C 0%, #110D1B 62%, #3C225E 78%, #965CE0 90%, #C98EFF 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+
+    #splash-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-loader-box {
+      width: min(320px, 82vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    #splash-bar-canvas {
+      width: 100%;
+      height: 68px;
+      display: block;
+    }
+
+    .splash-percent {
+      color: #e9d5ff;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-shadow: 0 0 12px rgba(201, 142, 255, 0.75);
+    }
+
     /* 顶部栏 */
     .top-bar {
       position: fixed;
@@ -86,7 +130,7 @@
       border-color: #C98EFF;
     }
 
-    /* 顶部中间：2.0 敞开纸盒子（开口向下） */
+    /* 顶部右上：2.0 敞开纸盒子（开口向下） */
     .box-spawner-wrap {
       pointer-events: auto;
       display: flex;
@@ -143,6 +187,14 @@
   </style>
 </head>
 <body>
+  <!-- 启动遮盖层 -->
+  <div id="splash-screen">
+    <div class="splash-loader-box">
+      <canvas id="splash-bar-canvas"></canvas>
+      <div id="splash-percent" class="splash-percent">0%</div>
+    </div>
+  </div>
+
   <canvas id="world-canvas"></canvas>
 
   <div class="top-bar">
@@ -156,20 +208,14 @@
 
     <div class="box-spawner-wrap">
       <button id="box-spawner" aria-label="点击纸盒子随机蹦出模型" title="点击纸盒子随机蹦出模型">
-        <!-- 2.0 版敞开纸盒子（开口向下） -->
         <svg viewBox="0 0 120 96" width="96" height="76" overflow="visible">
-          <!-- 开口向下的内腔阴影 -->
           <path d="M24 18 L96 18 L104 68 L16 68 Z" fill="#231236" stroke="#c98eff" stroke-opacity="0.45" stroke-width="2" />
-          <!-- 纸箱主体（开口朝下，下方敞开） -->
           <path d="M22 16 L98 16 L108 62 L84 62 L80 42 L40 42 L36 62 L12 62 Z"
                 fill="#7b589c" stroke="#d8adff" stroke-width="2.2" stroke-linejoin="round" />
-          <!-- 顶部封底折痕与纸板纹理线 -->
           <path d="M24 22 L96 22" stroke="#e9c8ff" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round" />
           <line x1="60" y1="16" x2="60" y2="42" stroke="#3c2257" stroke-width="2" />
-          <!-- 向下张开的左右底 flap 襟翼 -->
           <path d="M12 62 L28 78 L40 62 Z" fill="#9c72c4" stroke="#e2c2ff" stroke-width="1.8" stroke-linejoin="round" />
           <path d="M108 62 L92 78 L80 62 Z" fill="#9c72c4" stroke="#e2c2ff" stroke-width="1.8" stroke-linejoin="round" />
-          <!-- 2.0 徽标 -->
           <rect x="44" y="24" width="32" height="14" rx="7" fill="#130b1f" stroke="#c98eff" stroke-opacity="0.7" stroke-width="1.3" />
           <text x="60" y="34" text-anchor="middle" fill="#e8c7ff" font-size="9.5" font-weight="700" letter-spacing="0.5">2.0</text>
         </svg>
@@ -180,6 +226,168 @@
   <div id="hint-toast" class="hint-toast"></div>
 
   <script>
+    // =========================================================
+    // 0. 启动遮盖页 & 发光毛茸茸紫色小球进度条
+    // =========================================================
+    const splashEl = document.getElementById('splash-screen');
+    const splashCanvas = document.getElementById('splash-bar-canvas');
+    const splashCtx = splashCanvas.getContext('2d');
+    const splashPercentEl = document.getElementById('splash-percent');
+
+    let splashProgress = 0;
+    let splashFinished = false;
+    let loadedSpriteCount = 0;
+    const TOTAL_SPRITES = 3;
+    const splashStartTime = performance.now();
+
+    function setupSplashCanvas() {
+      const rect = splashCanvas.getBoundingClientRect();
+      const sDpr = Math.min(window.devicePixelRatio || 1, 2);
+      splashCanvas.width = Math.max(240, rect.width) * sDpr;
+      splashCanvas.height = 68 * sDpr;
+      splashCtx.setTransform(sDpr, 0, 0, sDpr, 0, 0);
+    }
+    setupSplashCanvas();
+    window.addEventListener('resize', setupSplashCanvas);
+
+    // 预生成毛茸茸紫色小球离屏纹理（外圈绒毛刺 + 紫光晕）
+    const fuzzyBallSprite = (() => {
+      const size = 96;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const g = c.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+      const baseR = 16;
+
+      // 柔和外发光
+      const glow = g.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR * 2.5);
+      glow.addColorStop(0, 'rgba(218, 172, 255, 0.95)');
+      glow.addColorStop(0.45, 'rgba(201, 142, 255, 0.48)');
+      glow.addColorStop(1, 'rgba(201, 142, 255, 0)');
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(cx, cy, baseR * 2.5, 0, Math.PI * 2);
+      g.fill();
+
+      // 细密绒毛笔触（两层长短交错绒毛）
+      for (let i = 0; i < 140; i++) {
+        const ang = (i / 140) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+        const inner = baseR * (0.72 + Math.random() * 0.25);
+        const outer = baseR * (1.22 + Math.random() * 0.42);
+        g.strokeStyle = i % 2 === 0
+          ? 'rgba(236, 204, 255, 0.85)'
+          : 'rgba(181, 108, 255, 0.78)';
+        g.lineWidth = 1.15;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+        g.lineTo(cx + Math.cos(ang) * outer, cy + Math.sin(ang) * outer);
+        g.stroke();
+      }
+
+      // 毛球主体渐变
+      const coreGrad = g.createRadialGradient(cx - 5, cy - 5, 2, cx, cy, baseR * 1.15);
+      coreGrad.addColorStop(0, '#f5e6ff');
+      coreGrad.addColorStop(0.45, '#C98EFF');
+      coreGrad.addColorStop(1, '#7c3aed');
+      g.fillStyle = coreGrad;
+      g.beginPath();
+      g.arc(cx, cy, baseR, 0, Math.PI * 2);
+      g.fill();
+
+      // 内部绒毛颗粒感
+      for (let i = 0; i < 90; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.sqrt(Math.random()) * (baseR * 0.85);
+        g.fillStyle = Math.random() > 0.4 ? 'rgba(255,255,255,0.35)' : 'rgba(76,29,149,0.28)';
+        g.fillRect(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 1.3, 1.3);
+      }
+
+      return c;
+    })();
+
+    function drawSplashBar(now) {
+      if (splashFinished) return;
+
+      const w = splashCanvas.getBoundingClientRect().width || 280;
+      const h = 68;
+      splashCtx.clearRect(0, 0, w, h);
+
+      // 计算目标进度：兼顾真实图片加载进度与最小平滑展示时长
+      const elapsed = now - splashStartTime;
+      const assetRatio = loadedSpriteCount / TOTAL_SPRITES;
+      const timeCeiling = assetRatio >= 1
+        ? Math.min(1, elapsed / 1100)
+        : Math.min(0.92, elapsed / 18000);
+      const targetProgress = Math.max(assetRatio * 0.85, timeCeiling);
+
+      splashProgress += (targetProgress - splashProgress) * 0.1;
+      if (assetRatio >= 1 && elapsed > 1150 && splashProgress > 0.985) {
+        splashProgress = 1;
+      }
+
+      const padX = 24;
+      const trackW = w - padX * 2;
+      const trackH = 10;
+      const trackY = h / 2 - trackH / 2;
+      const fillW = trackW * splashProgress;
+
+      // 轨道底槽
+      splashCtx.save();
+      splashCtx.fillStyle = 'rgba(28, 18, 46, 0.85)';
+      splashCtx.strokeStyle = 'rgba(201, 142, 255, 0.35)';
+      splashCtx.lineWidth = 1.5;
+      splashCtx.beginPath();
+      splashCtx.roundRect(padX, trackY, trackW, trackH, trackH / 2);
+      splashCtx.fill();
+      splashCtx.stroke();
+
+      // 已填充亮紫发光条
+      if (fillW > 2) {
+        const barGrad = splashCtx.createLinearGradient(padX, 0, padX + fillW, 0);
+        barGrad.addColorStop(0, '#6d28d9');
+        barGrad.addColorStop(0.6, '#a855f7');
+        barGrad.addColorStop(1, '#e9d5ff');
+        splashCtx.fillStyle = barGrad;
+        splashCtx.shadowColor = '#C98EFF';
+        splashCtx.shadowBlur = 14;
+        splashCtx.beginPath();
+        splashCtx.roundRect(padX, trackY, fillW, trackH, trackH / 2);
+        splashCtx.fill();
+      }
+      splashCtx.restore();
+
+      // 毛茸茸发光紫色小球滑块（带轻柔上下呼吸与微旋）
+      const ballX = padX + fillW;
+      const ballY = h / 2 + Math.sin(now * 0.008) * 1.4;
+      const rot = (now * 0.002) % (Math.PI * 2);
+
+      splashCtx.save();
+      splashCtx.translate(ballX, ballY);
+      splashCtx.rotate(rot);
+      splashCtx.drawImage(fuzzyBallSprite, -34, -34, 68, 68);
+      splashCtx.restore();
+
+      const pct = Math.min(100, Math.round(splashProgress * 100));
+      splashPercentEl.textContent = `${pct}%`;
+
+      if (splashProgress >= 1) {
+        splashFinished = true;
+        setTimeout(() => {
+          splashEl.classList.add('hidden');
+        }, 180);
+        return;
+      }
+
+      requestAnimationFrame(drawSplashBar);
+    }
+    requestAnimationFrame(drawSplashBar);
+
+    // =========================================================
+    // 主物理实验台初始化
+    // =========================================================
     const { Engine, World, Bodies, Body, Events, Query } = Matter;
 
     const canvas = document.getElementById('world-canvas');
@@ -358,15 +566,24 @@
     function loadExternalSprite(src, fallbackCanvas) {
       const img = new Image();
       img.ready = false;
+      let counted = false;
+      const markDone = () => {
+        if (!counted) {
+          counted = true;
+          loadedSpriteCount++;
+        }
+      };
       img.onload = () => {
         if (img.naturalWidth > 0 && img.naturalHeight > 0) {
           img.ready = true;
         }
+        markDone();
       };
       img.onerror = () => {
         img.ready = false;
+        markDone();
       };
-      img.src = `${src}?v=3`;
+      img.src = `${src}?v=4`;
       return { img, fallback: fallbackCanvas };
     }
 
@@ -385,7 +602,7 @@
     }
 
     // =========================================================
-    // 2. 三款多部件复合刚体（玩偶 1.50x > 螃蟹 0.88x > 爱心 0.42x）
+    // 2. 三款多部件复合刚体（玩偶 1.50 / 螃蟹 0.75 / 爱心 0.86）
     // =========================================================
     const toys = [];
     let selectedToy = null;
@@ -411,6 +628,7 @@
       let renderW, renderH, offsetY = 0;
 
       if (type === 'doll') {
+        // 1.50x 玩偶
         const s = (baseUnit * 1.50) / 100;
         const headR = 46 * s;
         const torsoW = 86 * s;
@@ -434,7 +652,8 @@
         renderH = 166 * s;
         offsetY = -4 * s;
       } else if (type === 'crab') {
-        const s = (baseUnit * 0.88) / 100;
+        // 0.75x 螃蟹（玩偶的一半）
+        const s = (baseUnit * 0.75) / 100;
         const shellW = 114 * s;
         const shellH = 72 * s;
         const legW = 24 * s;
@@ -465,7 +684,8 @@
         renderH = 148 * s;
         offsetY = 0;
       } else {
-        const s = (baseUnit * 0.42) / 100;
+        // 0.86x 爱心（放大两倍，视觉与原螃蟹尺寸相当）
+        const s = (baseUnit * 0.86) / 100;
         const lobeR = 32 * s;
         const leftLobe = Bodies.circle(x - 24 * s, y - 14 * s, lobeR, { label: 'part' });
         const rightLobe = Bodies.circle(x + 24 * s, y - 14 * s, lobeR, { label: 'part' });
@@ -476,7 +696,7 @@
           friction: 0.62,
           frictionAir: 0.016,
           restitution: 0.28,
-          density: 0.0014
+          density: 0.0015
         });
 
         renderW = 128 * s;
@@ -520,13 +740,13 @@
       clearHoldState();
 
       createToy('doll', width * 0.5, height * 0.34);
-      createToy('crab', width * 0.28, height * 0.54);
-      createToy('heart', width * 0.72, height * 0.60);
+      createToy('crab', width * 0.26, height * 0.56);
+      createToy('heart', width * 0.74, height * 0.58);
     }
     initScene();
 
     // =========================================================
-    // 3. 碰撞冲击 + 堆叠受压（积压程度提升 30% = 1.30x）
+    // 3. 碰撞冲击 + 堆叠受压（积压程度 1.30x）
     // =========================================================
     const SQUISH_BOOST = 1.30;
 
@@ -579,11 +799,11 @@
     }
 
     // =========================================================
-    // 4. 长按碎裂分裂（2100ms，10px 原地蓄力容差）+ 防卡死指针控制
+    // 4. 长按碎裂分裂（已加快至 1200ms，容量上限 28 个）
     // =========================================================
-    const LONG_PRESS_MS = 2100;
+    const LONG_PRESS_MS = 1200;
     const HOLD_TOLERANCE_PX = 10;
-    const MAX_TOYS = 18;
+    const MAX_TOYS = 28;
 
     let activePointerId = null;
     let draggedToy = null;
@@ -593,9 +813,9 @@
     let pointerMoved = false;
 
     function clampSpawnPos(x, y) {
-      const marginX = 56;
+      const marginX = 58;
       const topMargin = 96;
-      const bottomMargin = height - 80;
+      const bottomMargin = height - 86;
       return {
         x: Math.max(marginX, Math.min(width - marginX, x)),
         y: Math.max(topMargin, Math.min(bottomMargin, y))
@@ -623,8 +843,8 @@
         }
         removeToy(toyObj);
 
-        const leftPos = clampSpawnPos(x - 34, y - 6);
-        const rightPos = clampSpawnPos(x + 34, y - 6);
+        const leftPos = clampSpawnPos(x - 36, y - 6);
+        const rightPos = clampSpawnPos(x + 36, y - 6);
 
         const c1 = createToy('crab', leftPos.x, leftPos.y);
         const c2 = createToy('crab', rightPos.x, rightPos.y);
@@ -645,16 +865,17 @@
         }
         removeToy(toyObj);
 
-        const pLeft = clampSpawnPos(x - 28, y + 4);
-        const pRight = clampSpawnPos(x + 28, y + 4);
-        const pTop = clampSpawnPos(x, y - 24);
+        // 爱心放大到 0.86x 后，适当撑开三颗爱心的错位间距防止相互顶飞
+        const pLeft = clampSpawnPos(x - 42, y + 10);
+        const pRight = clampSpawnPos(x + 42, y + 10);
+        const pTop = clampSpawnPos(x, y - 38);
 
         const h1 = createToy('heart', pLeft.x, pLeft.y);
         const h2 = createToy('heart', pRight.x, pRight.y);
         const h3 = createToy('heart', pTop.x, pTop.y);
 
-        Body.setVelocity(h1.body, { x: -2.5, y: -1.8 });
-        Body.setVelocity(h2.body, { x: 2.5, y: -1.8 });
+        Body.setVelocity(h1.body, { x: -2.6, y: -1.8 });
+        Body.setVelocity(h2.body, { x: 2.6, y: -1.8 });
         Body.setVelocity(h3.body, { x: 0, y: -3.6 });
         Body.setAngularVelocity(h1.body, -0.09);
         Body.setAngularVelocity(h2.body, 0.09);
@@ -728,6 +949,7 @@
     }
 
     canvas.addEventListener('pointerdown', (e) => {
+      if (!splashFinished) return;
       if (activePointerId !== null) return;
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
@@ -883,7 +1105,6 @@
     const spawnPool = ['doll', 'crab', 'heart'];
 
     boxSpawner.addEventListener('click', () => {
-      // 受挤压回弹动画
       boxSpawner.classList.remove('squishing');
       void boxSpawner.offsetWidth;
       boxSpawner.classList.add('squishing');
@@ -900,7 +1121,6 @@
       const randomType = spawnPool[Math.floor(Math.random() * spawnPool.length)];
       const created = createToy(randomType, dropX, dropY);
 
-      // 开口向下蹦出：给向下的轻弹初速与轻微水平偏置
       Body.setVelocity(created.body, {
         x: (Math.random() - 0.5) * 3.2,
         y: 3.6 + Math.random() * 1.4
@@ -926,12 +1146,11 @@
     });
 
     // =========================================================
-    // 7. 黑紫渐变动态背景 + 渲染循环（无贴图光效）
+    // 7. 黑紫渐变动态背景 + 渲染循环
     // =========================================================
     function drawDynamicPurpleBlackBackground(now) {
       const t = now * 0.0006;
 
-      // 霓虹黑 (#0A090C) 在上，明亮香芋紫 (#C98EFF) 在下（紫色占比较少且亮）
       const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
       bgGrad.addColorStop(0.0, '#0A090C');
       bgGrad.addColorStop(0.62, '#110D1B');
@@ -942,7 +1161,6 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
-      // 底部明亮香芋紫动态柔光波动（仅纯动态背景，无交互）
       const waveX1 = width * (0.35 + Math.sin(t) * 0.12);
       const waveY1 = height * (0.90 + Math.cos(t * 0.8) * 0.025);
       const rad1 = Math.max(width, height) * 0.36;
