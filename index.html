@@ -300,7 +300,7 @@
     let splashProgress = 0;
     let splashFinished = false;
     let loadedSpriteCount = 0;
-    const TOTAL_SPRITES = 3;
+    const TOTAL_SPRITES = 6; // crab, heart, doll, doll_variant1, doll_variant2, bg_logo
     const splashStartTime = performance.now();
 
     function setupSplashCanvas() {
@@ -525,7 +525,7 @@
     });
 
     // =========================================================
-    // 1. 加载同目录外部图片（crab.png / heart.png / doll.png）+ 离屏兜底
+    // 1. 外部贴图加载（约定文件名：doll.png / doll_variant1.png / doll_variant2.png / crab.png / heart.png / bg_logo.png）
     // =========================================================
     function createOffscreenSprite(size, drawFn) {
       const c = document.createElement('canvas');
@@ -641,22 +641,33 @@
         img.ready = false;
         markDone();
       };
-      img.src = `${src}?v=6`;
+      img.src = `${src}?v=7`;
       return { img, fallback: fallbackCanvas };
     }
 
-    const sprites = {
-      crab: loadExternalSprite('./crab.png', crabFallback),
-      heart: loadExternalSprite('./heart.png', heartFallback),
-      doll: loadExternalSprite('./doll.png', dollFallback)
-    };
+    const crabSprite = loadExternalSprite('./crab.png', crabFallback);
+    const heartSprite = loadExternalSprite('./heart.png', heartFallback);
+    const dollBaseSprite = loadExternalSprite('./doll.png', dollFallback);
+    const dollVariant1Sprite = loadExternalSprite('./doll_variant1.png', dollFallback);
+    const dollVariant2Sprite = loadExternalSprite('./doll_variant2.png', dollFallback);
+    const bgLogoSprite = loadExternalSprite('./bg_logo.png', null);
 
-    function getDrawable(type) {
-      const entry = sprites[type];
-      if (entry && entry.img && entry.img.ready) {
-        return entry.img;
+    // 三款玩偶贴图池（随机抽取其中一款绑定到玩偶实例）
+    const dollSkinPool = [dollBaseSprite, dollVariant1Sprite, dollVariant2Sprite];
+
+    function pickRandomDollSkin() {
+      return dollSkinPool[Math.floor(Math.random() * dollSkinPool.length)];
+    }
+
+    function getToyDrawable(toyObj) {
+      if (toyObj.type === 'crab') {
+        return crabSprite.img.ready ? crabSprite.img : crabSprite.fallback;
       }
-      return entry ? entry.fallback : dollFallback;
+      if (toyObj.type === 'heart') {
+        return heartSprite.img.ready ? heartSprite.img : heartSprite.fallback;
+      }
+      const skin = toyObj.skin || dollBaseSprite;
+      return skin.img.ready ? skin.img : skin.fallback;
     }
 
     // =========================================================
@@ -690,11 +701,13 @@
 
     const baseUnit = Math.min(Math.max(width * 0.22, 76), 102);
 
-    function createToy(type, x, y) {
+    function createToy(type, x, y, forcedSkin = null) {
       let body;
       let renderW, renderH, offsetY = 0;
+      let skin = null;
 
       if (type === 'doll') {
+        skin = forcedSkin || pickRandomDollSkin();
         const s = (baseUnit * 1.50) / 100;
         const headR = 46 * s;
         const torsoW = 86 * s;
@@ -770,6 +783,7 @@
 
       const toyObj = {
         type,
+        skin,
         body,
         renderW,
         renderH,
@@ -853,7 +867,7 @@
       selectedToy = null;
       clearHoldState();
 
-      createToy('doll', width * 0.5, height * 0.34);
+      createToy('doll', width * 0.5, height * 0.34, dollBaseSprite);
       createToy('crab', width * 0.26, height * 0.56);
       createToy('heart', width * 0.74, height * 0.58);
       syncRemainingCount();
@@ -1102,7 +1116,6 @@
       hoverPointerPos = { x, y };
       hoverPointerVisible = true;
 
-      // 删除模式：只做点击消除 + 粒子，不触发拖拽或长按碎裂
       if (deleteMode) {
         const victim = hitTestToy(x, y);
         if (victim) {
@@ -1270,10 +1283,17 @@
     });
 
     // =========================================================
-    // 6. 敞开纸盒子随机出模 + 晃一晃 + 重置
+    // 6. 敞开纸盒子加权随机出模（调高玩偶出现比率）+ 晃一晃 + 重置
     // =========================================================
     const boxSpawner = document.getElementById('box-spawner');
-    const spawnPool = ['doll', 'crab', 'heart'];
+
+    function pickWeightedSpawnType() {
+      // 玩偶 55%，螃蟹 22.5%，爱心 22.5%
+      const r = Math.random();
+      if (r < 0.55) return 'doll';
+      if (r < 0.775) return 'crab';
+      return 'heart';
+    }
 
     boxSpawner.addEventListener('click', () => {
       boxSpawner.classList.remove('squishing');
@@ -1289,8 +1309,8 @@
       const rect = boxSpawner.getBoundingClientRect();
       const dropX = rect.left + rect.width * 0.5 + (Math.random() - 0.5) * 16;
       const dropY = rect.bottom + 14;
-      const randomType = spawnPool[Math.floor(Math.random() * spawnPool.length)];
-      const created = createToy(randomType, dropX, dropY);
+      const chosenType = pickWeightedSpawnType();
+      const created = createToy(chosenType, dropX, dropY);
 
       Body.setVelocity(created.body, {
         x: (Math.random() - 0.5) * 3.2,
@@ -1317,7 +1337,7 @@
     });
 
     // =========================================================
-    // 7. 黑紫渐变动态背景 + 渲染循环
+    // 7. 黑紫渐变动态背景 + 背景居中轻微缓慢浮动 + 渲染循环
     // =========================================================
     function drawDynamicPurpleBlackBackground(now) {
       const t = now * 0.0006;
@@ -1350,6 +1370,27 @@
       glow2.addColorStop(1, 'rgba(201, 142, 255, 0)');
       ctx.fillStyle = glow2;
       ctx.fillRect(0, 0, width, height);
+    }
+
+    function drawFloatingBackgroundVariant2(now) {
+      const bgImg = dollVariant2Sprite.img.ready ? dollVariant2Sprite.img : null;
+      if (!bgImg) return;
+
+      const slowT = now * 0.00055;
+      const driftX = Math.sin(slowT * 0.8) * 6;
+      const driftY = Math.cos(slowT) * 9;
+      const tilt = Math.sin(slowT * 0.65) * 0.022;
+
+      const targetW = Math.min(width * 0.46, height * 0.34, 240);
+      const aspect = bgImg.naturalHeight / bgImg.naturalWidth || 1.35;
+      const targetH = targetW * aspect;
+
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.translate(width * 0.5 + driftX, height * 0.46 + driftY);
+      ctx.rotate(tilt);
+      ctx.drawImage(bgImg, -targetW / 2, -targetH / 2, targetW, targetH);
+      ctx.restore();
     }
 
     function drawFloorLine() {
@@ -1386,6 +1427,7 @@
 
       ctx.clearRect(0, 0, width, height);
       drawDynamicPurpleBlackBackground(now);
+      drawFloatingBackgroundVariant2(now);
       drawFloorLine();
 
       const gravMag = Math.hypot(world.gravity.x, world.gravity.y);
@@ -1400,7 +1442,7 @@
 
         const scaleY = 1 - t.squish;
         const scaleX = 1 + t.squish * 0.62;
-        const drawable = getDrawable(t.type);
+        const drawable = getToyDrawable(t);
 
         ctx.save();
         ctx.translate(pos.x + holdPulse, pos.y);
