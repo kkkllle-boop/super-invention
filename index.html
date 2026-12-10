@@ -360,7 +360,7 @@
       img.onerror = () => {
         img.ready = false;
       };
-      img.src = `${src}?v=1`;
+      img.src = `${src}?v=2`;
       return { img, fallback: fallbackCanvas };
     }
 
@@ -384,6 +384,21 @@
     const toys = [];
     let selectedToy = null;
     let showHitboxes = false;
+
+    // 提前声明长按蓄力状态，避免 initScene -> clearHoldState 触发 TDZ 报错
+    let holdTargetToy = null;
+    let holdStartTime = 0;
+    let holdProgress = 0;
+    let holdActive = false;
+    let holdTriggered = false;
+
+    function clearHoldState() {
+      holdTargetToy = null;
+      holdStartTime = 0;
+      holdProgress = 0;
+      holdActive = false;
+      holdTriggered = false;
+    }
 
     const baseUnit = Math.min(Math.max(width * 0.22, 76), 102);
 
@@ -573,21 +588,6 @@
     let pointerDownPos = { x: 0, y: 0 };
     let pointerMoved = false;
 
-    // 长按蓄力状态
-    let holdTargetToy = null;
-    let holdStartTime = 0;
-    let holdProgress = 0;
-    let holdActive = false;
-    let holdTriggered = false;
-
-    function clearHoldState() {
-      holdTargetToy = null;
-      holdStartTime = 0;
-      holdProgress = 0;
-      holdActive = false;
-      holdTriggered = false;
-    }
-
     function clampSpawnPos(x, y) {
       const marginX = 56;
       const topMargin = 88;
@@ -670,7 +670,6 @@
         return;
       }
 
-      // 若玩偶已被移除则中止长按
       if (!toys.includes(holdTargetToy)) {
         clearHoldState();
         return;
@@ -678,7 +677,6 @@
 
       const distFromDown = Math.hypot(pointerPos.x - pointerDownPos.x, pointerPos.y - pointerDownPos.y);
       if (distFromDown > HOLD_TOLERANCE_PX) {
-        // 超出 10px 原地蓄力容差：取消长按，无缝进入拖拽
         holdActive = false;
         holdProgress = 0;
         pointerMoved = true;
@@ -688,7 +686,6 @@
       const elapsed = now - holdStartTime;
       holdProgress = Math.min(1, elapsed / LONG_PRESS_MS);
 
-      // 原地蓄力期间保持轻柔稳固，避免飘走
       Body.setVelocity(holdTargetToy.body, {
         x: holdTargetToy.body.velocity.x * 0.55,
         y: holdTargetToy.body.velocity.y * 0.55
@@ -746,7 +743,6 @@
       pointerDownPos = { x, y };
       pointerMoved = false;
 
-      // 启动 3 秒原地长按蓄力（容差 10px）
       holdTargetToy = hit;
       holdStartTime = performance.now();
       holdProgress = 0;
@@ -809,7 +805,6 @@
 
     function applyDragSpring() {
       if (!draggedToy || !toys.includes(draggedToy)) return;
-      // 原地蓄力阶段不向指针拉扯，超过 10px 容差后立刻恢复完整弹簧牵引
       if (holdActive) return;
 
       const b = draggedToy.body;
@@ -1018,7 +1013,6 @@
         );
         ctx.restore();
 
-        // 长按 3 秒蓄力进度环
         if (isHoldingThis) {
           const radius = Math.max(t.renderW, t.renderH) * 0.54;
           ctx.save();
