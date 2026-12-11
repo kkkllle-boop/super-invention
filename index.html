@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Heinrich's Plush Laboratory</title>
+  <!-- 加载 Matter.js 2D 物理引擎 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
   <style>
     * {
@@ -22,6 +23,7 @@
       background: #0A090C;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
       touch-action: none;
+      color: #f3e8ff;
     }
 
     #world-canvas {
@@ -36,19 +38,19 @@
     }
 
     /* =========================================================
-       全屏遮盖启动页（完全遮挡初始模型加载阶段）
+       极简全屏启动加载遮盖层（无大标题、无进入按钮，100% 自动进入）
        ========================================================= */
     #splash-screen {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: linear-gradient(180deg, #0A090C 0%, #110D1B 62%, #3C225E 78%, #965CE0 90%, #C98EFF 100%);
+      background: linear-gradient(180deg, #0A090C 0%, #110D1B 58%, #3C225E 78%, #965CE0 91%, #C98EFF 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 24px;
-      transition: opacity 0.55s ease, visibility 0.55s ease;
+      transition: opacity 0.48s ease, visibility 0.48s ease;
     }
 
     #splash-screen.hidden {
@@ -58,7 +60,7 @@
     }
 
     .splash-loader-box {
-      width: min(340px, 86vw);
+      width: min(330px, 86vw);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -67,40 +69,42 @@
 
     #splash-bar-canvas {
       width: 100%;
-      height: 68px;
+      height: 64px;
       display: block;
     }
 
     .splash-percent {
       color: #e9d5ff;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 700;
       letter-spacing: 1.5px;
       text-shadow: 0 0 12px rgba(201, 142, 255, 0.75);
     }
 
     .splash-tip {
-      margin-top: 8px;
-      min-height: 24px;
+      margin-top: 2px;
+      min-height: 28px;
       color: #f3e8ff;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 500;
       text-align: center;
       letter-spacing: 0.4px;
-      padding: 5px 14px;
+      padding: 5px 15px;
       border-radius: 999px;
-      background: rgba(20, 12, 34, 0.52);
-      border: 1px solid rgba(201, 142, 255, 0.25);
+      background: rgba(20, 12, 34, 0.56);
+      border: 1px solid rgba(201, 142, 255, 0.28);
       box-shadow: 0 0 18px rgba(201, 142, 255, 0.16);
       opacity: 1;
-      transition: opacity 0.28s ease;
+      transition: opacity 0.25s ease;
     }
 
     .splash-tip.fading {
       opacity: 0;
     }
 
-    /* 顶部栏 */
+    /* =========================================================
+       精简主界面顶部栏：仅保留「晃一晃」「删除」「停止」「设置」与纸盒
+       ========================================================= */
     .top-bar {
       position: fixed;
       top: max(12px, env(safe-area-inset-top));
@@ -122,22 +126,23 @@
       pointer-events: auto;
     }
 
-    .top-sub-row {
+    .top-btn-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
 
     .pill-btn {
       appearance: none;
-      border: 1px solid rgba(201, 142, 255, 0.28);
-      background: rgba(20, 15, 30, 0.78);
+      border: 1px solid rgba(201, 142, 255, 0.34);
+      background: rgba(20, 15, 32, 0.82);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       color: #f3e8ff;
       font-size: 13px;
       font-weight: 600;
-      padding: 8px 13px;
+      padding: 8px 14px;
       border-radius: 999px;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
       cursor: pointer;
@@ -152,19 +157,13 @@
     .pill-btn.active {
       background: #C98EFF;
       color: #0A090C;
-      border-color: #C98EFF;
-    }
-
-    #btn-audio-menu {
-      padding: 8px 11px;
-      font-size: 14px;
-      line-height: 1;
+      border-color: #f3e8ff;
     }
 
     #btn-stop-delete {
       display: none;
-      background: rgba(66, 18, 52, 0.88);
-      border-color: rgba(244, 114, 182, 0.55);
+      background: rgba(74, 18, 56, 0.92);
+      border-color: rgba(244, 114, 182, 0.65);
       color: #fbcfe8;
     }
 
@@ -173,13 +172,13 @@
       align-items: center;
     }
 
-    /* 顶部右上：敞开纸盒子（开口向下） */
+    /* 顶部右上：敞开纸盒子 */
     .box-spawner-wrap {
       pointer-events: auto;
       display: flex;
       flex-direction: column;
       align-items: center;
-      margin-right: 4px;
+      margin-right: 2px;
     }
 
     #box-spawner {
@@ -206,22 +205,26 @@
       transform: scaleX(1.14) scaleY(0.82);
     }
 
+    /* 轻量消息提示条 */
     .hint-toast {
       position: fixed;
-      top: calc(max(12px, env(safe-area-inset-top)) + 124px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 94px);
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(24, 16, 38, 0.9);
-      border: 1px solid rgba(201, 142, 255, 0.35);
+      background: rgba(24, 16, 40, 0.92);
+      border: 1px solid rgba(201, 142, 255, 0.38);
       color: #f5ebff;
       font-size: 12px;
-      padding: 6px 14px;
+      padding: 6px 15px;
       border-radius: 999px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.25s ease;
-      z-index: 25;
+      z-index: 30;
       white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .hint-toast.show {
@@ -229,52 +232,73 @@
     }
 
     /* =========================================================
-       音频设置弹窗（背景音开关 + 音量滑块 & 音效音开关）
+       「设置」主弹窗与嵌套「提示」子面板
        ========================================================= */
-    #audio-modal-backdrop {
+    #settings-modal-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 50;
-      background: rgba(6, 4, 12, 0.58);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      z-index: 60;
+      background: rgba(6, 4, 12, 0.64);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 18px;
     }
 
-    #audio-modal-backdrop.open {
+    #settings-modal-backdrop.open {
       display: flex;
     }
 
-    .audio-modal {
-      width: min(320px, 88vw);
-      background: linear-gradient(165deg, rgba(28, 18, 48, 0.96), rgba(14, 10, 24, 0.96));
-      border: 1px solid rgba(201, 142, 255, 0.36);
-      border-radius: 20px;
-      padding: 18px 18px 16px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 24px rgba(150, 92, 224, 0.24);
+    .settings-modal {
+      width: min(356px, 92vw);
+      max-height: 82vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(28, 18, 48, 0.97), rgba(14, 10, 24, 0.98));
+      border: 1px solid rgba(201, 142, 255, 0.4);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 26px rgba(150, 92, 224, 0.26);
       color: #f3e8ff;
     }
 
-    .audio-modal-header {
+    .modal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 14px;
+      gap: 8px;
     }
 
-    .audio-modal-title {
-      font-size: 15px;
+    .modal-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-title {
+      font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.4px;
       color: #f5ebff;
     }
 
-    #btn-close-audio-modal {
+    .back-sub-btn {
       appearance: none;
-      border: 1px solid rgba(201, 142, 255, 0.25);
+      border: 1px solid rgba(201, 142, 255, 0.34);
+      background: rgba(201, 142, 255, 0.16);
+      color: #e9d5ff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .close-modal-btn {
+      appearance: none;
+      border: 1px solid rgba(201, 142, 255, 0.28);
       background: rgba(255, 255, 255, 0.06);
       color: #e9d5ff;
       width: 28px;
@@ -286,33 +310,65 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
-    .audio-section-box {
-      padding: 11px 12px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(201, 142, 255, 0.16);
-      margin-bottom: 10px;
+    .settings-card {
+      padding: 12px 13px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(201, 142, 255, 0.18);
+      margin-bottom: 11px;
     }
 
-    .audio-section-box:last-child {
+    .settings-card:last-child {
       margin-bottom: 0;
     }
 
-    .audio-toggle-row {
+    .settings-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
 
-    .audio-toggle-label {
+    .settings-label {
       font-size: 13.5px;
       font-weight: 600;
       color: #f3e8ff;
     }
 
-    .audio-slider-row {
+    .settings-subnote {
+      margin-top: 7px;
+      font-size: 11.5px;
+      color: #c4b5fd;
+      line-height: 1.45;
+    }
+
+    .settings-action-btn {
+      appearance: none;
+      border: 1px solid rgba(201, 142, 255, 0.34);
+      background: rgba(124, 58, 237, 0.28);
+      color: #f5ebff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .settings-action-btn:active {
+      transform: scale(0.95);
+    }
+
+    .settings-action-btn.active {
+      background: #C98EFF;
+      color: #0A090C;
+      border-color: #f3e8ff;
+    }
+
+    .volume-row {
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px solid rgba(201, 142, 255, 0.12);
@@ -321,7 +377,7 @@
       gap: 10px;
     }
 
-    .audio-slider-caption {
+    .volume-caption {
       font-size: 12px;
       color: #d8b4fe;
       white-space: nowrap;
@@ -352,6 +408,7 @@
       position: relative;
       cursor: pointer;
       transition: background 0.2s ease, border-color 0.2s ease;
+      flex-shrink: 0;
     }
 
     .toggle-switch::after {
@@ -375,10 +432,52 @@
     .toggle-switch:checked::after {
       transform: translateX(20px);
     }
+
+    .tips-entry-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      appearance: none;
+      border: 1px solid rgba(201, 142, 255, 0.3);
+      background: rgba(168, 85, 247, 0.18);
+      color: #f5ebff;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 11px 13px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    .tips-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .tips-list li {
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(201, 142, 255, 0.15);
+      font-size: 13px;
+      line-height: 1.5;
+      color: #f3e8ff;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .tip-dot {
+      color: #C98EFF;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
-  <!-- 启动遮盖层 -->
+  <!-- 极简启动加载遮盖层：只有进度条、百分比与提示语，100% 后自动进入 -->
   <div id="splash-screen">
     <div class="splash-loader-box">
       <canvas id="splash-bar-canvas"></canvas>
@@ -387,24 +486,24 @@
     </div>
   </div>
 
+  <!-- 主物理画布 -->
   <canvas id="world-canvas"></canvas>
 
+  <!-- 精简主界面：仅保留「晃一晃」「删除」「停止」「设置」与纸盒 -->
   <div class="top-bar">
     <div class="top-left-group">
-      <button id="btn-gyro" class="pill-btn">重力感应: 关</button>
-      <div class="top-sub-row">
-        <button id="btn-shake" class="pill-btn">晃一晃</button>
-        <button id="btn-reset" class="pill-btn">重置</button>
+      <div class="top-btn-row">
+        <button id="btn-shake" class="pill-btn" type="button">晃一晃</button>
+        <button id="btn-delete-mode" class="pill-btn" type="button">删除</button>
+        <button id="btn-stop-delete" class="pill-btn" type="button">停止</button>
       </div>
-      <div class="top-sub-row">
-        <button id="btn-delete-mode" class="pill-btn">删除</button>
-        <button id="btn-audio-menu" class="pill-btn" aria-label="声音设置" title="声音设置">🎵</button>
-        <button id="btn-stop-delete" class="pill-btn">停止</button>
+      <div class="top-btn-row">
+        <button id="btn-open-settings" class="pill-btn" type="button">设置</button>
       </div>
     </div>
 
     <div class="box-spawner-wrap">
-      <button id="box-spawner" aria-label="点击纸盒子随机蹦出模型" title="点击纸盒子随机蹦出模型">
+      <button id="box-spawner" type="button" aria-label="点击纸盒子随机蹦出模型" title="点击纸盒子随机蹦出模型">
         <svg viewBox="0 0 120 96" width="96" height="76" overflow="visible">
           <path d="M24 18 L96 18 L104 68 L16 68 Z" fill="#231236" stroke="#c98eff" stroke-opacity="0.45" stroke-width="2" />
           <path d="M22 16 L98 16 L108 62 L84 62 L80 42 L40 42 L36 62 L12 62 Z"
@@ -420,29 +519,76 @@
     </div>
   </div>
 
-  <!-- 声音控制弹窗 -->
-  <div id="audio-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="audio-modal-title">
-    <div class="audio-modal">
-      <div class="audio-modal-header">
-        <span id="audio-modal-title" class="audio-modal-title">声音设置</span>
-        <button id="btn-close-audio-modal" aria-label="关闭">✕</button>
+  <!-- 「设置」弹窗（含嵌套「提示」子面板） -->
+  <div id="settings-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="settings-modal">
+      <!-- 一级视图：设置主面板 -->
+      <div id="settings-main-view">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span id="settings-modal-title" class="modal-title">设置</span>
+          </div>
+          <button id="btn-close-settings" class="close-modal-btn" type="button" aria-label="关闭设置">✕</button>
+        </div>
+
+        <!-- 重力感应 & 重置实验台 -->
+        <div class="settings-card">
+          <div class="settings-row">
+            <span class="settings-label">重力感应</span>
+            <button id="btn-gyro" class="settings-action-btn" type="button">重力感应: 关</button>
+          </div>
+          <div class="settings-row" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(201, 142, 255, 0.12);">
+            <span class="settings-label">实验台状态</span>
+            <button id="btn-reset" class="settings-action-btn" type="button">重置实验台</button>
+          </div>
+        </div>
+
+        <!-- 背景音与音效音控制 -->
+        <div class="settings-card">
+          <div class="settings-row">
+            <span class="settings-label">背景音</span>
+            <input id="toggle-bgm" class="toggle-switch" type="checkbox" checked />
+          </div>
+          <div class="volume-row">
+            <span class="volume-caption">背景音量</span>
+            <input id="bgm-volume-slider" type="range" min="0" max="100" value="36" />
+            <span id="bgm-volume-value">36%</span>
+          </div>
+          <div class="settings-subnote">提示：部分手机浏览器由系统音量键统一控制媒体音量</div>
+
+          <div class="settings-row" style="margin-top: 11px; padding-top: 11px; border-top: 1px solid rgba(201, 142, 255, 0.12);">
+            <span class="settings-label">音效音</span>
+            <input id="toggle-sfx" class="toggle-switch" type="checkbox" checked />
+          </div>
+        </div>
+
+        <!-- 嵌套子面板入口：提示 -->
+        <div class="settings-card">
+          <button id="btn-open-tips" class="tips-entry-btn" type="button">
+            <span>提示</span>
+            <span>›</span>
+          </button>
+        </div>
       </div>
-      <div class="audio-section-box">
-        <div class="audio-toggle-row">
-          <span class="audio-toggle-label">背景音</span>
-          <input id="toggle-bgm" class="toggle-switch" type="checkbox" checked />
+
+      <!-- 二级嵌套视图：提示子面板 -->
+      <div id="settings-tips-view" style="display: none;">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <button id="btn-back-to-settings" class="back-sub-btn" type="button">‹ 返回</button>
+            <span class="modal-title">提示</span>
+          </div>
+          <button id="btn-close-tips" class="close-modal-btn" type="button" aria-label="关闭">✕</button>
         </div>
-        <div class="audio-slider-row">
-          <span class="audio-slider-caption">音量</span>
-          <input id="bgm-volume-slider" type="range" min="0" max="100" value="36" />
-          <span id="bgm-volume-value">36%</span>
-        </div>
-      </div>
-      <div class="audio-section-box">
-        <div class="audio-toggle-row">
-          <span class="audio-toggle-label">音效音</span>
-          <input id="toggle-sfx" class="toggle-switch" type="checkbox" checked />
-        </div>
+
+        <ul class="tips-list">
+          <li><span class="tip-dot">•</span><span>长按玩偶有惊喜哦～</span></li>
+          <li><span class="tip-dot">•</span><span>不喜欢的玩偶就点击消除吧！</span></li>
+          <li><span class="tip-dot">•</span><span>点击右上角让盒子吐出更多玩偶。</span></li>
+          <li><span class="tip-dot">•</span><span>打开重力感应后试着晃动手机～</span></li>
+          <li><span class="tip-dot">•</span><span>记得打开声音哦~</span></li>
+          <li><span class="tip-dot">•</span><span>点击可以听见玩偶音效哦～</span></li>
+        </ul>
       </div>
     </div>
   </div>
@@ -451,7 +597,7 @@
 
   <script>
     // =========================================================
-    // 0. 启动遮盖页 + 发光毛茸茸紫色小球进度条 + 主题提示轮播
+    // 0. 启动加载遮盖层（100% 自动淡出进入主界面）
     // =========================================================
     const splashEl = document.getElementById('splash-screen');
     const splashCanvas = document.getElementById('splash-bar-canvas');
@@ -464,33 +610,35 @@
       '不喜欢的玩偶就点击消除吧！',
       '点击右上角让盒子吐出更多玩偶。',
       '打开重力感应后试着晃动手机～',
-      '记得打开声音哦~'
+      '记得打开声音哦~',
+      '点击可以听见玩偶音效哦～'
     ];
     let tipIndex = 0;
+    let splashProgress = 0;
+    let splashDismissed = false;
+    let loadedSpriteCount = 0;
+    const TOTAL_SPRITES = 7;
+    const splashStartTime = performance.now();
+
     const tipTimer = setInterval(() => {
-      if (splashFinished) {
+      if (splashDismissed) {
         clearInterval(tipTimer);
         return;
       }
       splashTipEl.classList.add('fading');
       setTimeout(() => {
+        if (splashDismissed) return;
         tipIndex = (tipIndex + 1) % splashTips.length;
         splashTipEl.textContent = splashTips[tipIndex];
         splashTipEl.classList.remove('fading');
-      }, 260);
-    }, 2400);
-
-    let splashProgress = 0;
-    let splashFinished = false;
-    let loadedSpriteCount = 0;
-    const TOTAL_SPRITES = 6;
-    const splashStartTime = performance.now();
+      }, 240);
+    }, 2200);
 
     function setupSplashCanvas() {
       const rect = splashCanvas.getBoundingClientRect();
       const sDpr = Math.min(window.devicePixelRatio || 1, 2);
       splashCanvas.width = Math.max(240, rect.width) * sDpr;
-      splashCanvas.height = 68 * sDpr;
+      splashCanvas.height = 64 * sDpr;
       splashCtx.setTransform(sDpr, 0, 0, sDpr, 0, 0);
     }
     setupSplashCanvas();
@@ -539,32 +687,32 @@
       g.arc(cx, cy, baseR, 0, Math.PI * 2);
       g.fill();
 
-      for (let i = 0; i < 90; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const dist = Math.sqrt(Math.random()) * (baseR * 0.85);
-        g.fillStyle = Math.random() > 0.4 ? 'rgba(255,255,255,0.35)' : 'rgba(76,29,149,0.28)';
-        g.fillRect(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 1.3, 1.3);
-      }
-
       return c;
     })();
 
+    function dismissSplashScreen() {
+      if (splashDismissed) return;
+      splashDismissed = true;
+      clearInterval(tipTimer);
+      splashEl.classList.add('hidden');
+    }
+
     function drawSplashBar(now) {
-      if (splashFinished) return;
+      if (splashDismissed) return;
 
       const w = splashCanvas.getBoundingClientRect().width || 280;
-      const h = 68;
+      const h = 64;
       splashCtx.clearRect(0, 0, w, h);
 
       const elapsed = now - splashStartTime;
-      const assetRatio = loadedSpriteCount / TOTAL_SPRITES;
+      const assetRatio = Math.min(1, loadedSpriteCount / TOTAL_SPRITES);
       const timeCeiling = assetRatio >= 1
-        ? Math.min(1, elapsed / 1100)
-        : Math.min(0.92, elapsed / 18000);
-      const targetProgress = Math.max(assetRatio * 0.85, timeCeiling);
+        ? Math.min(1, elapsed / 750)
+        : Math.min(0.95, elapsed / 1100);
+      const targetProgress = Math.max(assetRatio * 0.9, timeCeiling);
 
-      splashProgress += (targetProgress - splashProgress) * 0.1;
-      if (assetRatio >= 1 && elapsed > 1150 && splashProgress > 0.985) {
+      splashProgress += (targetProgress - splashProgress) * 0.18;
+      if ((assetRatio >= 1 && elapsed > 760 && splashProgress > 0.97) || elapsed > 1350) {
         splashProgress = 1;
       }
 
@@ -604,18 +752,14 @@
       splashCtx.save();
       splashCtx.translate(ballX, ballY);
       splashCtx.rotate(rot);
-      splashCtx.drawImage(fuzzyBallSprite, -34, -34, 68, 68);
+      splashCtx.drawImage(fuzzyBallSprite, -32, -32, 64, 64);
       splashCtx.restore();
 
       const pct = Math.min(100, Math.round(splashProgress * 100));
       splashPercentEl.textContent = `${pct}%`;
 
       if (splashProgress >= 1) {
-        splashFinished = true;
-        clearInterval(tipTimer);
-        setTimeout(() => {
-          splashEl.classList.add('hidden');
-        }, 180);
+        setTimeout(dismissSplashScreen, 160);
         return;
       }
 
@@ -624,9 +768,10 @@
     requestAnimationFrame(drawSplashBar);
 
     // =========================================================
-    // 主物理实验台初始化
+    // 1. 主物理画布与透明亚克力箱景深几何（含 Matter.js 完整错误保护）
     // =========================================================
-    const { Engine, World, Bodies, Body, Events, Query } = Matter;
+    const hasMatter = typeof window.Matter !== 'undefined' && window.Matter && window.Matter.Engine;
+    const { Engine, World, Bodies, Body, Events, Query } = hasMatter ? window.Matter : {};
 
     const canvas = document.getElementById('world-canvas');
     const ctx = canvas.getContext('2d');
@@ -634,9 +779,14 @@
     const boxRemainEl = document.getElementById('box-remain-count');
     const btnDeleteMode = document.getElementById('btn-delete-mode');
     const btnStopDelete = document.getElementById('btn-stop-delete');
-    const btnAudioMenu = document.getElementById('btn-audio-menu');
-    const audioModalBackdrop = document.getElementById('audio-modal-backdrop');
-    const btnCloseAudioModal = document.getElementById('btn-close-audio-modal');
+    const btnOpenSettings = document.getElementById('btn-open-settings');
+    const settingsBackdrop = document.getElementById('settings-modal-backdrop');
+    const settingsMainView = document.getElementById('settings-main-view');
+    const settingsTipsView = document.getElementById('settings-tips-view');
+    const btnCloseSettings = document.getElementById('btn-close-settings');
+    const btnOpenTips = document.getElementById('btn-open-tips');
+    const btnBackToSettings = document.getElementById('btn-back-to-settings');
+    const btnCloseTips = document.getElementById('btn-close-tips');
     const toggleBgmEl = document.getElementById('toggle-bgm');
     const bgmVolumeSlider = document.getElementById('bgm-volume-slider');
     const bgmVolumeValueEl = document.getElementById('bgm-volume-value');
@@ -653,6 +803,29 @@
     let width = window.innerWidth;
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const FLOOR_OFFSET = 32;
+
+    const boxGeom = {
+      backLeft: 0,
+      backRight: 0,
+      backTop: 0,
+      backBottom: 0,
+      floorFrontY: 0,
+      floorBackY: 0
+    };
+
+    function updateAcrylicGeom() {
+      const sideRatio = width < 520 ? 0.13 : 0.155;
+      const topRatio = 0.11;
+      const bottomRatio = 0.135;
+
+      boxGeom.backLeft = width * sideRatio;
+      boxGeom.backRight = width * (1 - sideRatio);
+      boxGeom.backTop = height * topRatio;
+      boxGeom.backBottom = height * (1 - bottomRatio);
+      boxGeom.floorFrontY = height - FLOOR_OFFSET + 14;
+      boxGeom.floorBackY = boxGeom.backBottom;
+    }
 
     function resizeCanvas() {
       width = window.innerWidth;
@@ -661,44 +834,33 @@
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      updateAcrylicGeom();
     }
     resizeCanvas();
 
-    const engine = Engine.create({
-      enableSleeping: false,
-      positionIterations: 8,
-      velocityIterations: 6
-    });
-    const world = engine.world;
-    world.gravity.x = 0;
-    world.gravity.y = 1.05;
-
-    let walls = [];
-    const FLOOR_OFFSET = 32;
-
-    // 地板线 / 底部微光反馈状态
-    const floorFeedback = {
-      glow: 0,
-      rippleX: width * 0.5,
-      rippleProgress: 0,
-      rippleActive: false
-    };
-
-    function triggerFloorFeedback(x, intensity = 0.65) {
-      floorFeedback.glow = Math.min(1, Math.max(floorFeedback.glow, intensity));
-      floorFeedback.rippleX = Math.max(24, Math.min(width - 24, x));
-      floorFeedback.rippleProgress = 0.04;
-      floorFeedback.rippleActive = true;
+    const engine = hasMatter
+      ? Engine.create({
+          enableSleeping: false,
+          positionIterations: 8,
+          velocityIterations: 6
+        })
+      : null;
+    const world = engine ? engine.world : { gravity: { x: 0, y: 1.05 } };
+    if (engine) {
+      world.gravity.x = 0;
+      world.gravity.y = 1.05;
     }
 
+    let walls = [];
     function buildWalls() {
+      if (!hasMatter) return;
       if (walls.length) World.remove(world, walls);
       const t = 120;
       walls = [
         Bodies.rectangle(width / 2, height - FLOOR_OFFSET + t / 2, width + t * 2, t, {
           isStatic: true,
-          friction: 0.75,
-          restitution: 0.15,
+          friction: 0.78,
+          restitution: 0.16,
           label: 'floor'
         }),
         Bodies.rectangle(width / 2, -t / 2, width + t * 2, t, {
@@ -709,13 +871,13 @@
         }),
         Bodies.rectangle(-t / 2, height / 2, t, height + t * 2, {
           isStatic: true,
-          friction: 0.65,
+          friction: 0.68,
           restitution: 0.2,
           label: 'wall'
         }),
         Bodies.rectangle(width + t / 2, height / 2, t, height + t * 2, {
           isStatic: true,
-          friction: 0.65,
+          friction: 0.68,
           restitution: 0.2,
           label: 'wall'
         })
@@ -730,7 +892,7 @@
     });
 
     // =========================================================
-    // 1. 贴图、背景音乐（./bgm.mp3）、玩偶人声与 Web Audio 合成音效
+    // 2. 贴图资源（与仓库原有图片完全兼容，有外图时自动隐藏文字占位水印）
     // =========================================================
     function createOffscreenSprite(size, drawFn) {
       const c = document.createElement('canvas');
@@ -741,123 +903,338 @@
       return c;
     }
 
-    function addPlushGrain(g, cx, cy, r, alpha = 0.06) {
+    function addPlushGrain(g, cx, cy, rx, ry, count = 380, alpha = 0.065) {
       g.save();
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const dist = Math.sqrt(Math.random()) * r;
-        const px = cx + Math.cos(ang) * dist;
-        const py = cy + Math.sin(ang) * dist;
-        g.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
-        g.fillRect(px, py, 1.6, 1.6);
+        const dist = Math.sqrt(Math.random());
+        const px = cx + Math.cos(ang) * rx * dist;
+        const py = cy + Math.sin(ang) * ry * dist;
+        g.fillStyle = Math.random() > 0.46
+          ? `rgba(255, 255, 255, ${alpha})`
+          : `rgba(18, 10, 32, ${alpha * 1.15})`;
+        g.fillRect(px, py, 1.5, 1.5);
       }
       g.restore();
     }
 
+    function createBearDollFallback(palette) {
+      return createOffscreenSprite(420, (g, s) => {
+        const cx = s / 2;
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+
+        [-1, 1].forEach(dir => {
+          g.save();
+          g.translate(cx + dir * 74, 254);
+          g.rotate(dir * 0.45);
+          g.fillStyle = palette.mid;
+          g.strokeStyle = '#3b2459';
+          g.lineWidth = 4;
+          g.beginPath();
+          g.roundRect(-20, -14, 40, 58, 20);
+          g.fill();
+          g.stroke();
+          g.fillStyle = '#fae5dc';
+          g.beginPath();
+          g.arc(0, 40, 15, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.restore();
+        });
+
+        const bodyGrad = g.createLinearGradient(cx, 210, cx, 350);
+        bodyGrad.addColorStop(0, palette.top);
+        bodyGrad.addColorStop(0.65, palette.mid);
+        bodyGrad.addColorStop(1, palette.bottom);
+        g.fillStyle = bodyGrad;
+        g.strokeStyle = '#3b2459';
+        g.lineWidth = 4.2;
+        g.beginPath();
+        g.ellipse(cx, 282, 68, 64, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        addPlushGrain(g, cx, 282, 60, 56, 320, 0.06);
+
+        g.strokeStyle = 'rgba(72, 42, 108, 0.5)';
+        g.lineWidth = 2.4;
+        g.setLineDash([6, 6]);
+        g.beginPath();
+        g.moveTo(cx, 234);
+        g.lineTo(cx, 326);
+        g.stroke();
+        g.setLineDash([]);
+
+        [-1, 1].forEach(dir => {
+          const fx = cx + dir * 46;
+          const fy = 330;
+          g.fillStyle = palette.mid;
+          g.strokeStyle = '#3b2459';
+          g.lineWidth = 4;
+          g.beginPath();
+          g.ellipse(fx, fy, 28, 34, dir * 0.22, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.fillStyle = '#f3d3df';
+          g.beginPath();
+          g.ellipse(fx + dir * 2, fy + 2, 16, 21, dir * 0.22, 0, Math.PI * 2);
+          g.fill();
+        });
+
+        [-1, 1].forEach(dir => {
+          const ex = cx + dir * 70;
+          const ey = 92;
+          g.fillStyle = palette.top;
+          g.strokeStyle = '#3b2459';
+          g.lineWidth = 4.2;
+          g.beginPath();
+          g.arc(ex, ey, 28, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.fillStyle = '#f2cfe0';
+          g.beginPath();
+          g.arc(ex - dir * 2, ey + 2, 15, 0, Math.PI * 2);
+          g.fill();
+        });
+
+        const hoodGrad = g.createRadialGradient(cx - 18, 118, 16, cx, 156, 110);
+        hoodGrad.addColorStop(0, palette.highlight);
+        hoodGrad.addColorStop(0.6, palette.top);
+        hoodGrad.addColorStop(1, palette.mid);
+        g.fillStyle = hoodGrad;
+        g.strokeStyle = '#3b2459';
+        g.lineWidth = 4.4;
+        g.beginPath();
+        g.ellipse(cx, 156, 92, 82, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        addPlushGrain(g, cx, 156, 84, 74, 420, 0.065);
+
+        const faceGrad = g.createRadialGradient(cx - 10, 152, 10, cx, 168, 68);
+        faceGrad.addColorStop(0, '#fff2ec');
+        faceGrad.addColorStop(0.75, '#fbe1d6');
+        faceGrad.addColorStop(1, '#f0cbbd');
+        g.fillStyle = faceGrad;
+        g.strokeStyle = '#4c3266';
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.ellipse(cx, 168, 62, 53, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+
+        [-1, 1].forEach(dir => {
+          const bx = cx + dir * 36;
+          const by = 179;
+          const blush = g.createRadialGradient(bx, by, 2, bx, by, 17);
+          blush.addColorStop(0, 'rgba(244, 134, 156, 0.62)');
+          blush.addColorStop(1, 'rgba(244, 134, 156, 0)');
+          g.fillStyle = blush;
+          g.beginPath();
+          g.ellipse(bx, by, 17, 10, 0, 0, Math.PI * 2);
+          g.fill();
+        });
+
+        g.strokeStyle = '#36214d';
+        g.lineWidth = 3.6;
+        [-1, 1].forEach(dir => {
+          const ex = cx + dir * 25;
+          const ey = 165;
+          g.beginPath();
+          g.arc(ex, ey, 10, Math.PI * 1.12, Math.PI * 1.88);
+          g.stroke();
+        });
+        g.beginPath();
+        g.arc(cx, 182, 9.5, 0.16 * Math.PI, 0.84 * Math.PI);
+        g.stroke();
+      });
+    }
+
+    const dollFallbackBase = createBearDollFallback({
+      highlight: '#d5b8f8',
+      top: '#b78ee8',
+      mid: '#966bd1',
+      bottom: '#764bb3'
+    });
+    const dollFallbackV1 = createBearDollFallback({
+      highlight: '#ffd1e3',
+      top: '#f79ec2',
+      mid: '#de73a0',
+      bottom: '#b54c79'
+    });
+    const dollFallbackV2 = createBearDollFallback({
+      highlight: '#c9e8ff',
+      top: '#8ac4f7',
+      mid: '#5a99d9',
+      bottom: '#3a71b0'
+    });
+
     const crabFallback = createOffscreenSprite(360, (g, s) => {
       const cx = s / 2;
-      const cy = s / 2 + 6;
-      g.fillStyle = '#5c5e62';
-      [cx - 115, cx + 115].forEach(lx => {
+      const cy = s / 2 + 10;
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+      g.strokeStyle = '#2d3138';
+      g.lineWidth = 4;
+
+      [-1, 1].forEach(dir => {
+        g.save();
+        g.translate(cx + dir * 88, cy - 34);
+        g.rotate(dir * 0.35);
+        g.fillStyle = '#8b9099';
         g.beginPath();
-        g.roundRect(lx - 18, cy + 28, 36, 56, 16);
+        g.roundRect(-11, 8, 22, 32, 9);
         g.fill();
+        g.stroke();
+        g.fillStyle = '#9ca1ab';
+        g.beginPath();
+        g.arc(0, -9, 24, 0.25 * Math.PI, 1.85 * Math.PI);
+        g.lineTo(0, -7);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
       });
-      const bodyGrad = g.createRadialGradient(cx - 25, cy - 45, 20, cx, cy, 145);
-      bodyGrad.addColorStop(0, '#898c91');
-      bodyGrad.addColorStop(0.55, '#6b6e73');
-      bodyGrad.addColorStop(1, '#505256');
-      g.fillStyle = bodyGrad;
+
+      [-1, 1].forEach(dir => {
+        [
+          { y: 12, ang: 0.32, len: 42 },
+          { y: 28, ang: 0.56, len: 44 },
+          { y: 44, ang: 0.82, len: 38 }
+        ].forEach(leg => {
+          g.save();
+          g.translate(cx + dir * 84, cy + leg.y);
+          g.rotate(dir * leg.ang);
+          g.fillStyle = '#868b94';
+          g.beginPath();
+          g.roundRect(-7, -5, leg.len, 14, 7);
+          g.fill();
+          g.stroke();
+          g.restore();
+        });
+      });
+
+      const shellGrad = g.createRadialGradient(cx - 22, cy - 32, 16, cx, cy, 112);
+      shellGrad.addColorStop(0, '#b5bac2');
+      shellGrad.addColorStop(0.55, '#9297a1');
+      shellGrad.addColorStop(1, '#737882');
+      g.fillStyle = shellGrad;
       g.beginPath();
-      g.ellipse(cx, cy - 4, 134, 96, 0, 0, Math.PI * 2);
+      g.ellipse(cx, cy, 94, 68, 0, 0, Math.PI * 2);
       g.fill();
-      addPlushGrain(g, cx, cy - 4, 125, 0.07);
-      [cx - 88, cx + 88].forEach(lx => {
-        g.fillStyle = '#65686d';
+      g.stroke();
+      addPlushGrain(g, cx, cy, 84, 60, 420, 0.08);
+
+      [-1, 1].forEach(dir => {
+        const ex = cx + dir * 30;
+        const ey = cy - 4;
+        g.fillStyle = '#1f2229';
         g.beginPath();
-        g.roundRect(lx - 22, cy + 24, 44, 68, 18);
+        g.arc(ex, ey, 8, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(ex - 2.4, ey - 2.6, 2.8, 0, Math.PI * 2);
         g.fill();
       });
-      [cx - 44, cx + 44].forEach(ex => {
-        g.fillStyle = '#f3f4f6';
-        g.beginPath();
-        g.arc(ex, cy + 6, 17, 0, Math.PI * 2);
-        g.fill();
-      });
+
+      g.strokeStyle = '#1f2229';
+      g.lineWidth = 3.2;
+      g.beginPath();
+      g.arc(cx, cy + 8, 11, 0.14 * Math.PI, 0.86 * Math.PI);
+      g.stroke();
     });
 
     const heartFallback = createOffscreenSprite(320, (g, s) => {
       const cx = s / 2;
       const cy = s / 2 + 12;
-      function traceHeart(ctx2, x, y, scale) {
+
+      function traceHeartPath(ctx2, x, y, sc) {
         ctx2.beginPath();
-        ctx2.moveTo(x, y + 72 * scale);
-        ctx2.bezierCurveTo(x - 135 * scale, y - 5 * scale, x - 115 * scale, y - 115 * scale, x, y - 48 * scale);
-        ctx2.bezierCurveTo(x + 115 * scale, y - 115 * scale, x + 135 * scale, y - 5 * scale, x, y + 72 * scale);
+        ctx2.moveTo(x, y + 74 * sc);
+        ctx2.bezierCurveTo(x - 134 * sc, y - 4 * sc, x - 112 * sc, y - 112 * sc, x, y - 44 * sc);
+        ctx2.bezierCurveTo(x + 112 * sc, y - 112 * sc, x + 134 * sc, y - 4 * sc, x, y + 74 * sc);
         ctx2.closePath();
       }
-      const outerGrad = g.createRadialGradient(cx - 25, cy - 35, 15, cx, cy, 145);
-      outerGrad.addColorStop(0, '#e65549');
-      outerGrad.addColorStop(0.6, '#cf3e33');
-      outerGrad.addColorStop(1, '#a92c23');
-      g.fillStyle = outerGrad;
-      traceHeart(g, cx, cy, 1.38);
+
+      const heartGrad = g.createRadialGradient(cx - 26, cy - 34, 14, cx, cy, 140);
+      heartGrad.addColorStop(0, '#f06259');
+      heartGrad.addColorStop(0.55, '#d63b33');
+      heartGrad.addColorStop(1, '#9e211b');
+
+      g.fillStyle = heartGrad;
+      g.strokeStyle = '#571210';
+      g.lineWidth = 4;
+      traceHeartPath(g, cx, cy, 1.30);
       g.fill();
-      addPlushGrain(g, cx, cy - 10, 120, 0.06);
-      g.fillStyle = '#f5c7cc';
-      traceHeart(g, cx, cy + 6, 0.56);
-      g.fill();
+      g.stroke();
+
+      g.save();
+      traceHeartPath(g, cx, cy, 1.30);
+      g.clip();
+      addPlushGrain(g, cx, cy - 8, 115, 105, 380, 0.065);
+      g.strokeStyle = 'rgba(255, 214, 214, 0.58)';
+      g.lineWidth = 2.2;
+      g.setLineDash([6, 6]);
+      traceHeartPath(g, cx, cy, 1.16);
+      g.stroke();
+      g.setLineDash([]);
+      g.restore();
     });
 
-    const dollFallback = createOffscreenSprite(440, (g, s) => {
-      const cx = s / 2;
-      g.fillStyle = '#f4f4f6';
-      g.beginPath();
-      g.arc(cx, 150, 82, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#32307a';
-      g.beginPath();
-      g.roundRect(cx - 86, 236, 172, 118, 28);
-      g.fill();
-      g.fillStyle = '#f8e2dc';
-      g.beginPath();
-      g.ellipse(cx, 184, 72, 62, 0, 0, Math.PI * 2);
-      g.fill();
-      addPlushGrain(g, cx, 210, 140, 0.045);
-    });
-
-    function loadExternalSprite(src, fallbackCanvas) {
+    // 支持多候选文件名自动探测加载（避免把代码放回仓库时与原有文件名冲突）
+    function loadExternalSpriteWithCandidates(sources, fallbackCanvas, countTowardLoading = true) {
       const img = new Image();
       img.ready = false;
+      let idx = 0;
       let counted = false;
+
       const markDone = () => {
-        if (!counted) {
+        if (countTowardLoading && !counted) {
           counted = true;
           loadedSpriteCount++;
         }
       };
+
+      function tryNext() {
+        if (idx >= sources.length) {
+          img.ready = false;
+          markDone();
+          return;
+        }
+        const src = sources[idx++];
+        img.src = `${src}?v=15`;
+      }
+
       img.onload = () => {
         if (img.naturalWidth > 0 && img.naturalHeight > 0) {
           img.ready = true;
+          markDone();
+        } else {
+          tryNext();
         }
-        markDone();
       };
+
       img.onerror = () => {
-        img.ready = false;
-        markDone();
+        tryNext();
       };
-      img.src = `${src}?v=11`;
+
+      tryNext();
       return { img, fallback: fallbackCanvas };
     }
 
-    const crabSprite = loadExternalSprite('./crab.png', crabFallback);
-    const heartSprite = loadExternalSprite('./heart.png', heartFallback);
-    const dollBaseSprite = loadExternalSprite('./doll.png', dollFallback);
-    const dollVariant1Sprite = loadExternalSprite('./doll_variant1.png', dollFallback);
-    const dollVariant2Sprite = loadExternalSprite('./doll_variant2.png', dollFallback);
-    const bgLogoSprite = loadExternalSprite('./bg_logo.png', null);
+    const crabSprite = loadExternalSpriteWithCandidates(['./crab.png'], crabFallback);
+    const heartSprite = loadExternalSpriteWithCandidates(['./heart.png'], heartFallback);
+    const dollBaseSprite = loadExternalSpriteWithCandidates(['./doll.png', './doll1.png'], dollFallbackBase);
+    const dollVariant1Sprite = loadExternalSpriteWithCandidates(['./doll_variant1.png', './doll2.png'], dollFallbackV1);
+    const dollVariant2Sprite = loadExternalSpriteWithCandidates(['./doll_variant2.png', './doll3.png'], dollFallbackV2);
 
-    // 独立开关与背景音音量状态
+    // 仓库原有背景图 / 徽标图探测（同时兼容 bg_logo.png / logo.png / bg.png / bg.jpg）
+    const bgLogoSprite = loadExternalSpriteWithCandidates(['./bg_logo.png', './logo.png'], null);
+    const bgFullSprite = loadExternalSpriteWithCandidates(['./bg.png', './bg.jpg'], null);
+
+    // =========================================================
+    // 3. 音频系统：背景音乐 + 玩偶三音池 + 螃蟹双 MP3 预留槽位 + 爱心晶莹铃音
+    // =========================================================
     let bgmEnabled = true;
     let sfxEnabled = true;
     let bgmVolumePercent = 36;
@@ -866,7 +1243,7 @@
     bgmAudio.loop = true;
     bgmAudio.preload = 'auto';
     bgmAudio.volume = bgmVolumePercent / 100;
-    bgmAudio.src = './bgm.mp3?v=11';
+    bgmAudio.src = './bgm.mp3?v=15';
     bgmAudio.addEventListener('error', () => {
       bgmAudio._failed = true;
     });
@@ -891,17 +1268,18 @@
       }
       if (bgmAudio._failed) {
         if (notifyIfMissing) {
-          showToast('未检测到可用的 bgm.mp3');
+          showToast('未检测到本地 bgm.mp3，音效已就绪');
         }
         return;
       }
       bgmAudio.play().catch(() => {});
     }
 
+    // 玩偶语音池（兼容 voice_doll.mp3 / voice_doll1.mp3..3.mp3）
     const dollSkinPool = [
-      { key: 'base', sprite: dollBaseSprite, voiceSrc: './voice_doll.mp3' },
-      { key: 'v1', sprite: dollVariant1Sprite, voiceSrc: './voice_doll1.mp3' },
-      { key: 'v2', sprite: dollVariant2Sprite, voiceSrc: './voice_doll2.mp3' }
+      { key: 'base', sprite: dollBaseSprite, voiceSources: ['./voice_doll.mp3', './voice_doll1.mp3'] },
+      { key: 'v1', sprite: dollVariant1Sprite, voiceSources: ['./voice_doll1.mp3', './voice_doll2.mp3'] },
+      { key: 'v2', sprite: dollVariant2Sprite, voiceSources: ['./voice_doll2.mp3', './voice_doll3.mp3'] }
     ];
 
     const voiceElements = {};
@@ -909,38 +1287,89 @@
       const audio = new Audio();
       audio.preload = 'auto';
       audio.volume = 0.85;
-      audio.src = `${item.voiceSrc}?v=11`;
-      audio.addEventListener('error', () => {
-        audio._failed = true;
-      });
+      let vIdx = 0;
+      const loadVoiceCandidate = () => {
+        if (vIdx >= item.voiceSources.length) {
+          audio._failed = true;
+          return;
+        }
+        audio.src = `${item.voiceSources[vIdx++]}?v=15`;
+      };
+      audio.addEventListener('error', loadVoiceCandidate);
+      loadVoiceCandidate();
       voiceElements[item.key] = audio;
     }
 
-    let lastVoicePlayTime = 0;
+    // 螃蟹双 MP3 预留槽位：voice_crab1.mp3 & voice_crab2.mp3
+    const crabVoiceSlots = ['./voice_crab1.mp3', './voice_crab2.mp3'].map(src => {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.volume = 0.88;
+      audio.src = `${src}?v=15`;
+      audio._failed = false;
+      audio.addEventListener('error', () => {
+        audio._failed = true;
+      });
+      return audio;
+    });
+
+    let lastDollVoiceTime = 0;
     function playDollVoice(skinKey) {
       if (!sfxEnabled) return;
       const now = performance.now();
-      if (now - lastVoicePlayTime < 90) return;
-      lastVoicePlayTime = now;
+      if (now - lastDollVoiceTime < 95) return;
+      lastDollVoiceTime = now;
 
       const baseAudio = voiceElements[skinKey] || voiceElements.base;
-      if (!baseAudio || baseAudio._failed) return;
+      if (baseAudio && !baseAudio._failed) {
+        try {
+          const clip = baseAudio.cloneNode();
+          clip.volume = 0.85;
+          clip.playbackRate = 0.96 + Math.random() * 0.08;
+          clip.play().catch(() => sfx.dollFallbackPop());
+          return;
+        } catch (_) {}
+      }
+      sfx.dollFallbackPop();
+    }
 
-      try {
-        const clip = baseAudio.cloneNode();
-        clip.volume = 0.85;
-        clip.playbackRate = 0.96 + Math.random() * 0.08;
-        clip.play().catch(() => {});
-      } catch (_) {}
+    let lastCrabVoiceTime = 0;
+    let lastCrabSlotIdx = -1;
+    function playCrabVoiceOrFallback() {
+      if (!sfxEnabled) return;
+      const now = performance.now();
+      if (now - lastCrabVoiceTime < 95) return;
+      lastCrabVoiceTime = now;
+
+      const validIndices = [];
+      crabVoiceSlots.forEach((a, idx) => {
+        if (!a._failed) validIndices.push(idx);
+      });
+
+      if (validIndices.length > 0) {
+        let chosenIdx = validIndices[Math.floor(Math.random() * validIndices.length)];
+        if (validIndices.length > 1 && chosenIdx === lastCrabSlotIdx) {
+          chosenIdx = validIndices.find(i => i !== lastCrabSlotIdx) ?? chosenIdx;
+        }
+        lastCrabSlotIdx = chosenIdx;
+        const baseAudio = crabVoiceSlots[chosenIdx];
+        try {
+          const clip = baseAudio.cloneNode();
+          clip.volume = 0.88;
+          clip.playbackRate = 0.96 + Math.random() * 0.08;
+          clip.play().catch(() => sfx.crabClickFallback());
+          return;
+        } catch (_) {}
+      }
+
+      sfx.crabClickFallback();
     }
 
     let audioCtx = null;
     function getAudioCtx() {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (Ctx) {
-          audioCtx = new Ctx();
-        }
+        if (Ctx) audioCtx = new Ctx();
       }
       if (audioCtx && audioCtx.state === 'suspended') {
         audioCtx.resume().catch(() => {});
@@ -960,7 +1389,6 @@
     let activeChargeNodes = null;
 
     const sfx = {
-      // 版本 A：预备碎裂蓄力音（1.2s 随圆环同步滑升，支持随时掐断）
       startShatterCharge(durationSec = 1.2) {
         this.stopShatterCharge();
         if (!sfxEnabled) return;
@@ -1014,7 +1442,6 @@
         } catch (_) {}
       },
 
-      // 版本 A：夸张碎裂爆开音（低频弹性重击 + 魔法炸开亮音）
       shatter() {
         this.stopShatterCharge();
         if (!sfxEnabled) return;
@@ -1050,26 +1477,7 @@
         });
       },
 
-      crabClick() {
-        if (!sfxEnabled) return;
-        const ac = getAudioCtx();
-        if (!ac) return;
-        const now = ac.currentTime;
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(240, now + 0.085);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.14, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start(now);
-        osc.stop(now + 0.1);
-      },
-
-      heartClick() {
+      dollFallbackPop() {
         if (!sfxEnabled) return;
         const ac = getAudioCtx();
         if (!ac) return;
@@ -1077,15 +1485,77 @@
         const osc = ac.createOscillator();
         const gain = ac.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.09);
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.13, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        gain.gain.linearRampToValueAtTime(0.15, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
         osc.connect(gain);
         gain.connect(ac.destination);
         osc.start(now);
-        osc.stop(now + 0.14);
+        osc.stop(now + 0.12);
+      },
+
+      crabClickFallback() {
+        if (!sfxEnabled) return;
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        [
+          { delay: 0, f0: 880, f1: 310, peak: 0.22 },
+          { delay: 0.072, f0: 1080, f1: 380, peak: 0.26 }
+        ].forEach(hit => {
+          const t0 = now + hit.delay;
+          const osc = ac.createOscillator();
+          const filter = ac.createBiquadFilter();
+          const gain = ac.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(hit.f0, t0);
+          osc.frequency.exponentialRampToValueAtTime(hit.f1, t0 + 0.048);
+
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(760, t0);
+          filter.Q.setValueAtTime(2.4, t0);
+
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(hit.peak, t0 + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.055);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.06);
+        });
+      },
+
+      // 爱心锁定款式 C：晶莹铃音
+      heartCrystalChime() {
+        if (!sfxEnabled) return;
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const now = ac.currentTime;
+        [
+          { delay: 0, freq: 1318.5, peak: 0.16 },
+          { delay: 0.07, freq: 1975.5, peak: 0.14 }
+        ].forEach(bell => {
+          const t0 = now + bell.delay;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(bell.freq, t0);
+
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(bell.peak, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.26);
+
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.28);
+        });
       },
 
       squishSoft(intensity = 0.5) {
@@ -1193,27 +1663,54 @@
       }
     };
 
-    // 音符按钮与弹窗交互
-    btnAudioMenu.addEventListener('click', () => {
-      sfx.buttonTap(520);
-      audioModalBackdrop.classList.add('open');
-      btnAudioMenu.classList.add('active');
-    });
-
-    function closeAudioModal() {
-      audioModalBackdrop.classList.remove('open');
-      btnAudioMenu.classList.remove('active');
+    // 「设置」弹窗与嵌套「提示」子面板交互
+    function showMainSettingsView() {
+      settingsTipsView.style.display = 'none';
+      settingsMainView.style.display = 'block';
     }
 
-    btnCloseAudioModal.addEventListener('click', () => {
+    function showTipsSubView() {
+      settingsMainView.style.display = 'none';
+      settingsTipsView.style.display = 'block';
+    }
+
+    function openSettingsModal() {
+      sfx.buttonTap(520);
+      showMainSettingsView();
+      settingsBackdrop.classList.add('open');
+      btnOpenSettings.classList.add('active');
+    }
+
+    function closeSettingsModal() {
+      settingsBackdrop.classList.remove('open');
+      btnOpenSettings.classList.remove('active');
+      showMainSettingsView();
+    }
+
+    btnOpenSettings.addEventListener('click', openSettingsModal);
+    btnCloseSettings.addEventListener('click', () => {
       sfx.buttonTap(420);
-      closeAudioModal();
+      closeSettingsModal();
+    });
+    btnCloseTips.addEventListener('click', () => {
+      sfx.buttonTap(420);
+      closeSettingsModal();
     });
 
-    audioModalBackdrop.addEventListener('click', (e) => {
-      if (e.target === audioModalBackdrop) {
-        closeAudioModal();
+    settingsBackdrop.addEventListener('click', (e) => {
+      if (e.target === settingsBackdrop) {
+        closeSettingsModal();
       }
+    });
+
+    btnOpenTips.addEventListener('click', () => {
+      sfx.buttonTap(560);
+      showTipsSubView();
+    });
+
+    btnBackToSettings.addEventListener('click', () => {
+      sfx.buttonTap(450);
+      showMainSettingsView();
     });
 
     toggleBgmEl.addEventListener('change', () => {
@@ -1259,12 +1756,27 @@
     }
 
     // =========================================================
-    // 2. 三款多部件复合刚体 + 消失粒子系统
+    // 4. 三款多部件复合刚体（8.5% 内缩碰撞箱）+ 零拆图 6×6 连续笼状网格 + 消失粒子
     // =========================================================
     const MAX_TOYS = 28;
     const toys = [];
     const vanishParticles = [];
-    let selectedToy = null;
+    // 视觉外轮廓比物理碰撞箱外扩约 9.3%（即物理刚体向内收约 8.5%），保留毛绒边缘自然交叠
+    const SKIN_OVERLAP = 1.093;
+
+    // 统一玩偶模型（1 个物理与网格骨架 + 3 款贴图配置表，按 key 精准匹配局部权重）
+    const DOLL_VARIANT_WEIGHTS = {
+      base: { head: 1.0, leftHand: 1.0, rightHand: 1.0, legs: 1.0, starLinked: false },
+      v1:   { head: 0.9, leftHand: 0.0, rightHand: 0.0, legs: 0.75, starLinked: false },
+      v2:   { head: 1.0, leftHand: 0.9, rightHand: 1.0, legs: 0.95, starLinked: true }
+    };
+
+    // 零内存分配的 6×6 连续弹性笼状网格缓冲（所有实体共享，避免手机端 GC 卡顿）
+    const MESH_N = 6;
+    const meshGridX = new Float32Array((MESH_N + 1) * (MESH_N + 1));
+    const meshGridY = new Float32Array((MESH_N + 1) * (MESH_N + 1));
+    const meshSrcU  = new Float32Array((MESH_N + 1) * (MESH_N + 1));
+    const meshSrcV  = new Float32Array((MESH_N + 1) * (MESH_N + 1));
 
     let holdTargetToy = null;
     let holdStartTime = 0;
@@ -1291,16 +1803,19 @@
     const baseUnit = Math.min(Math.max(width * 0.22, 76), 102);
 
     function createToy(type, x, y, forcedSkin = null) {
+      if (!hasMatter) return null;
       let body;
       let renderW, renderH, offsetY = 0;
       let skin = null;
+      let outfitWeights = null;
 
       if (type === 'doll') {
         skin = forcedSkin || pickRandomDollSkin();
+        outfitWeights = DOLL_VARIANT_WEIGHTS[skin.key] || DOLL_VARIANT_WEIGHTS.base;
         const s = (baseUnit * 1.50) / 100;
-        const headR = 46 * s;
-        const torsoW = 86 * s;
-        const torsoH = 74 * s;
+        const headR = (46 * s) / SKIN_OVERLAP;
+        const torsoW = (86 * s) / SKIN_OVERLAP;
+        const torsoH = (74 * s) / SKIN_OVERLAP;
 
         const headPart = Bodies.circle(x, y - 34 * s, headR, { label: 'part' });
         const torsoPart = Bodies.rectangle(x, y + 32 * s, torsoW, torsoH, {
@@ -1310,40 +1825,40 @@
 
         body = Body.create({
           parts: [headPart, torsoPart],
-          friction: 0.65,
+          friction: 0.68,
           frictionAir: 0.018,
-          restitution: 0.22,
-          density: 0.0022
+          restitution: 0.20,
+          density: 0.0023
         });
 
         renderW = 166 * s;
         renderH = 166 * s;
         offsetY = -4 * s;
       } else if (type === 'crab') {
-        const s = (baseUnit * 1.50) / 100;
-        const shellW = 114 * s;
-        const shellH = 72 * s;
-        const legW = 24 * s;
-        const legH = 26 * s;
+        const s = (baseUnit * 1.48) / 100;
+        const shellW = (112 * s) / SKIN_OVERLAP;
+        const shellH = (70 * s) / SKIN_OVERLAP;
+        const legW = 20 * s;
+        const legH = 22 * s;
 
         const shellPart = Bodies.rectangle(x, y - 8 * s, shellW, shellH, {
-          chamfer: { radius: 32 * s },
+          chamfer: { radius: 30 * s },
           label: 'part'
         });
-        const leftLeg = Bodies.rectangle(x - 36 * s, y + 30 * s, legW, legH, {
+        const leftLeg = Bodies.rectangle(x - 34 * s, y + 29 * s, legW, legH, {
           chamfer: { radius: 8 * s },
           label: 'part'
         });
-        const rightLeg = Bodies.rectangle(x + 36 * s, y + 30 * s, legW, legH, {
+        const rightLeg = Bodies.rectangle(x + 34 * s, y + 29 * s, legW, legH, {
           chamfer: { radius: 8 * s },
           label: 'part'
         });
 
         body = Body.create({
           parts: [shellPart, leftLeg, rightLeg],
-          friction: 0.72,
+          friction: 0.74,
           frictionAir: 0.018,
-          restitution: 0.24,
+          restitution: 0.22,
           density: 0.0020
         });
 
@@ -1351,42 +1866,92 @@
         renderH = 148 * s;
         offsetY = 0;
       } else {
-        const s = (baseUnit * 0.86) / 100;
-        const lobeR = 32 * s;
-        const leftLobe = Bodies.circle(x - 24 * s, y - 14 * s, lobeR, { label: 'part' });
-        const rightLobe = Bodies.circle(x + 24 * s, y - 14 * s, lobeR, { label: 'part' });
-        const tipPart = Bodies.circle(x, y + 20 * s, 26 * s, { label: 'part' });
+        // 爱心专属真·心形复合刚体：左右双圆耳 + 底部倒三角楔形尖端
+        const s = (baseUnit * 0.88) / 100;
+        const lobeR = (31 * s) / SKIN_OVERLAP;
+        const leftLobe = Bodies.circle(x - 23 * s, y - 14 * s, lobeR, { label: 'part' });
+        const rightLobe = Bodies.circle(x + 23 * s, y - 14 * s, lobeR, { label: 'part' });
+        const wedgeVerts = [
+          { x: -45 * s / SKIN_OVERLAP, y: -4 * s },
+          { x:  45 * s / SKIN_OVERLAP, y: -4 * s },
+          { x:  13 * s / SKIN_OVERLAP, y: 42 * s / SKIN_OVERLAP },
+          { x: -13 * s / SKIN_OVERLAP, y: 42 * s / SKIN_OVERLAP }
+        ];
+        const tipPart = Bodies.fromVertices(x, y + 17 * s, [wedgeVerts], {
+          chamfer: { radius: 9 * s },
+          label: 'part'
+        }, true);
 
         body = Body.create({
           parts: [leftLobe, rightLobe, tipPart],
-          friction: 0.62,
+          friction: 0.65,
           frictionAir: 0.016,
-          restitution: 0.28,
-          density: 0.0015
+          restitution: 0.26,
+          density: 0.0016
         });
 
-        renderW = 128 * s;
-        renderH = 128 * s;
+        renderW = 126 * s;
+        renderH = 126 * s;
         offsetY = 2 * s;
       }
 
       const toyObj = {
         type,
         skin,
+        outfitWeights,
         body,
         renderW,
         renderH,
         offsetY,
-        squish: 0,
-        squishVel: 0,
-        targetLoad: 0,
+
+        // 360° 方向性体积守恒挤压（约 1.1s 记忆棉慢回弹）
+        squishX: 0,
+        squishY: 0,
+        squishVelX: 0,
+        squishVelY: 0,
+        targetSquishX: 0,
+        targetSquishY: 0,
+
+        // 接触面锚点偏移（-1 ~ +1，受压侧紧贴施压面，对侧向外鼓出）
+        anchorX: 0,
+        anchorY: 0,
+        targetAnchorX: 0,
+        targetAnchorY: 0,
+
+        // 四周局部凹陷深度与中心偏移
+        indentTop: 0,
+        indentBottom: 0,
+        indentLeft: 0,
+        indentRight: 0,
+        targetIndentTop: 0,
+        targetIndentBottom: 0,
+        targetIndentLeft: 0,
+        targetIndentRight: 0,
+        indentOffTop: 0,
+        indentOffBottom: 0,
+        indentOffLeft: 0,
+        indentOffRight: 0,
+
+        // 局部弹簧动态（螃蟹四腿微摆 / 玩偶头手联动 / 爱心双耳异相果冻抖动与尖端弯曲）
+        limbSwing: 0,
+        limbVel: 0,
+        headNod: 0,
+        headVel: 0,
+        lobePhase: Math.random() * Math.PI * 2,
+        lobeJiggle: 0,
+        lobeVel: 0,
+        tipBend: 0,
+        tipVel: 0,
+
+        prevVx: 0,
+        prevVy: 0,
+        floorContactIntensity: 0,
         lastImpactSquishTime: 0
       };
 
       body.plugin = { toy: toyObj };
       toys.push(toyObj);
       World.add(world, body);
-      selectedToy = toyObj;
       syncRemainingCount();
       return toyObj;
     }
@@ -1396,9 +1961,8 @@
       if (idx > -1) {
         toys.splice(idx, 1);
       }
-      World.remove(world, toyObj.body);
-      if (selectedToy === toyObj) {
-        selectedToy = toys[toys.length - 1] || null;
+      if (hasMatter && toyObj.body) {
+        World.remove(world, toyObj.body);
       }
       syncRemainingCount();
     }
@@ -1451,97 +2015,482 @@
     }
 
     function initScene() {
-      toys.forEach(t => World.remove(world, t.body));
+      if (hasMatter) {
+        toys.forEach(t => World.remove(world, t.body));
+      }
       toys.length = 0;
       vanishParticles.length = 0;
-      selectedToy = null;
       clearHoldState();
 
-      createToy('doll', width * 0.5, height * 0.34, dollSkinPool[0]);
-      createToy('crab', width * 0.26, height * 0.56);
-      createToy('heart', width * 0.74, height * 0.58);
+      const floorY = height - FLOOR_OFFSET;
+      createToy('doll', width * 0.50, floorY - 88, dollSkinPool[0]);
+      createToy('crab', width * 0.24, floorY - 62);
+      createToy('heart', width * 0.76, floorY - 58);
       syncRemainingCount();
     }
     initScene();
 
     // =========================================================
-    // 3. 碰撞冲击 + 挤压音效 + 堆叠受压（积压程度 1.30x）+ 地板微光
+    // 5. 四向软体挤压 + 局部凹陷 + 1.1s 记忆棉慢回弹 + 宽窄受压面积光带
     // =========================================================
-    const SQUISH_BOOST = 1.30;
+    let bgSurge = 0;
 
-    Events.on(engine, 'collisionStart', (event) => {
-      const nowMs = performance.now();
-      for (const pair of event.pairs) {
-        const parentA = pair.bodyA.parent;
-        const parentB = pair.bodyB.parent;
-        const toyA = parentA?.plugin?.toy;
-        const toyB = parentB?.plugin?.toy;
-        const relVx = (parentA?.velocity.x || 0) - (parentB?.velocity.x || 0);
-        const relVy = (parentA?.velocity.y || 0) - (parentB?.velocity.y || 0);
-        const impact = Math.hypot(relVx, relVy);
+    if (hasMatter) {
+      Events.on(engine, 'collisionStart', (event) => {
+        const nowMs = performance.now();
+        for (const pair of event.pairs) {
+          const parentA = pair.bodyA.parent;
+          const parentB = pair.bodyB.parent;
+          const toyA = parentA?.plugin?.toy;
+          const toyB = parentB?.plugin?.toy;
 
-        if (impact > 1.2) {
-          const impulseSquish = Math.min(impact * 0.024 * SQUISH_BOOST, 0.30);
-          if (toyA) toyA.squishVel += impulseSquish;
-          if (toyB) toyB.squishVel += impulseSquish;
+          const normal = pair.collision?.normal || { x: 0, y: 1 };
+          const nx = normal.x;
+          const ny = normal.y;
+          const relVx = (parentA?.velocity.x || 0) - (parentB?.velocity.x || 0);
+          const relVy = (parentA?.velocity.y || 0) - (parentB?.velocity.y || 0);
+          const normalImpact = Math.abs(relVx * nx + relVy * ny);
 
-          if (impact > 3.2 && (toyA || toyB)) {
-            const actor = toyA || toyB;
-            if (nowMs - actor.lastImpactSquishTime > 220) {
-              actor.lastImpactSquishTime = nowMs;
-              const strength = Math.min(1, (impact - 3.2) / 9);
-              sfx.squishSoft(strength);
+          if (normalImpact > 1.05) {
+            // 撞击冲量按世界碰撞法线分解到 X / Y 轴，与重力和旋转角度完全解耦
+            const impulseSquish = Math.min(normalImpact * 0.026, 0.30);
+            const ax = Math.abs(nx);
+            const ay = Math.abs(ny);
+
+            if (toyA) {
+              toyA.squishVelX += impulseSquish * ax;
+              toyA.squishVelY += impulseSquish * ay;
+              toyA.limbVel += (Math.random() - 0.5) * normalImpact * 0.032;
+              toyA.headVel += nx * normalImpact * 0.022;
+              toyA.lobeVel += normalImpact * 0.045;
+              toyA.tipVel += nx * normalImpact * 0.035;
+            }
+            if (toyB) {
+              toyB.squishVelX += impulseSquish * ax;
+              toyB.squishVelY += impulseSquish * ay;
+              toyB.limbVel += (Math.random() - 0.5) * normalImpact * 0.032;
+              toyB.headVel -= nx * normalImpact * 0.022;
+              toyB.lobeVel += normalImpact * 0.045;
+              toyB.tipVel -= nx * normalImpact * 0.035;
+            }
+
+            if (normalImpact > 3.2 && (toyA || toyB)) {
+              const actor = toyA || toyB;
+              if (nowMs - actor.lastImpactSquishTime > 220) {
+                actor.lastImpactSquishTime = nowMs;
+                const strength = Math.min(1, (normalImpact - 3.2) / 9);
+                sfx.squishSoft(strength);
+              }
+            }
+          }
+
+          const isFloorA = pair.bodyA.label === 'floor';
+          const isFloorB = pair.bodyB.label === 'floor';
+          if ((isFloorA && toyB) || (isFloorB && toyA)) {
+            const fallingToy = isFloorA ? toyB : toyA;
+            const vyAbs = Math.abs(fallingToy.body.velocity.y || 0);
+            if (vyAbs > 2.6) {
+              const surgeBoost = Math.min(1, (vyAbs - 2.4) / 10);
+              bgSurge = Math.min(1, Math.max(bgSurge, 0.42 + surgeBoost * 0.58));
             }
           }
         }
+      });
+    }
 
-        const isFloorA = pair.bodyA.label === 'floor';
-        const isFloorB = pair.bodyB.label === 'floor';
-        if ((isFloorA && toyB) || (isFloorB && toyA)) {
-          const fallingToy = isFloorA ? toyB : toyA;
-          const vyAbs = Math.abs(fallingToy.body.velocity.y || 0);
-          if (vyAbs > 4.2) {
-            const glowAmt = Math.min(1, (vyAbs - 3.5) / 11);
-            triggerFloorFeedback(fallingToy.body.position.x, glowAmt);
-          }
-        }
-      }
-    });
+    function updateSquishAndPressure(now = performance.now()) {
+      if (!hasMatter) return;
+      const floorY = height - FLOOR_OFFSET;
 
-    function updateSquishPhysics() {
       for (const t of toys) {
-        t.targetLoad = 0;
+        t.targetSquishX = 0;
+        t.targetSquishY = 0;
+        t.targetIndentTop = 0;
+        t.targetIndentBottom = 0;
+        t.targetIndentLeft = 0;
+        t.targetIndentRight = 0;
+
+        t._anchorSumX = 0;
+        t._anchorWgtX = 0;
+        t._anchorSumY = 0;
+        t._anchorWgtY = 0;
+        t.floorContactIntensity = 0;
       }
 
       const pairs = engine.pairs.list;
       for (let i = 0; i < pairs.length; i++) {
         const pair = pairs[i];
         if (!pair.isActive) continue;
-        const pA = pair.bodyA.parent;
-        const pB = pair.bodyB.parent;
-        const toyA = pA?.plugin?.toy;
-        const toyB = pB?.plugin?.toy;
 
-        if (toyA && toyB && toyA !== toyB) {
-          if (pA.position.y < pB.position.y - 6) {
-            toyB.targetLoad += (pA.mass * 0.016) * SQUISH_BOOST;
-          } else if (pB.position.y < pA.position.y - 6) {
-            toyA.targetLoad += (pB.mass * 0.016) * SQUISH_BOOST;
+        const bA = pair.bodyA.parent;
+        const bB = pair.bodyB.parent;
+        const toyA = bA?.plugin?.toy;
+        const toyB = bB?.plugin?.toy;
+        if (!toyA && !toyB) continue;
+
+        let contactX = (bA.position.x + bB.position.x) * 0.5;
+        let contactY = (bA.position.y + bB.position.y) * 0.5;
+        const contacts = pair.activeContacts;
+        if (contacts && contacts.length > 0) {
+          let sx = 0, sy = 0;
+          for (let c = 0; c < contacts.length; c++) {
+            sx += contacts[c].vertex.x;
+            sy += contacts[c].vertex.y;
           }
+          contactX = sx / contacts.length;
+          contactY = sy / contacts.length;
+        }
+
+        let nx = pair.collision?.normal?.x || 0;
+        let ny = pair.collision?.normal?.y || 0;
+        const dx = bB.position.x - bA.position.x;
+        const dy = bB.position.y - bA.position.y;
+        if (nx * dx + ny * dy < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+
+        const depth = Math.max(0, pair.collision?.depth || 0);
+        const relVx = (bA.velocity.x || 0) - (bB.velocity.x || 0);
+        const relVy = (bA.velocity.y || 0) - (bB.velocity.y || 0);
+        const approachSpeed = Math.max(0, relVx * nx + relVy * ny);
+
+        // 消除静置地面常量压扁偏置：仅对真实深度超额穿透、相对推挤速度或上方叠重产生有效挤压
+        const effectiveDepth = Math.max(0, depth - 0.65);
+
+        const applyLoad = (targetToy, otherBody, pushX, pushY) => {
+          const isStaticWall = otherBody.isStatic;
+          const isOtherAbove = !isStaticWall && (otherBody.position.y < targetToy.body.position.y - 10);
+          const stackBonus = isOtherAbove ? 0.085 * Math.min(2.2, otherBody.mass / Math.max(1, targetToy.body.mass)) : 0;
+          const massFactor = isStaticWall ? 1.18 : Math.min(2.0, otherBody.mass / Math.max(1, targetToy.body.mass));
+
+          const pressure = Math.min(
+            0.34,
+            (effectiveDepth * 0.032 + approachSpeed * 0.022) * massFactor + stackBonus
+          );
+
+          if (pressure <= 0.002) return;
+
+          const ax = Math.abs(pushX);
+          const ay = Math.abs(pushY);
+          targetToy.targetSquishX += pressure * ax;
+          targetToy.targetSquishY += pressure * ay;
+
+          const sideX = -pushX;
+          const sideY = -pushY;
+
+          if (ax > 0.22) {
+            const wx = pressure * ax;
+            targetToy._anchorSumX += Math.sign(sideX) * wx;
+            targetToy._anchorWgtX += wx;
+            const localY = Math.max(-0.65, Math.min(0.65, (contactY - targetToy.body.position.y) / (targetToy.renderH * 0.5)));
+            if (sideX < 0) {
+              targetToy.targetIndentLeft += wx * 0.65;
+              targetToy.indentOffLeft += (localY - targetToy.indentOffLeft) * 0.35;
+            } else {
+              targetToy.targetIndentRight += wx * 0.65;
+              targetToy.indentOffRight += (localY - targetToy.indentOffRight) * 0.35;
+            }
+          }
+
+          if (ay > 0.22) {
+            const wy = pressure * ay;
+            targetToy._anchorSumY += Math.sign(sideY) * wy;
+            targetToy._anchorWgtY += wy;
+            const localX = Math.max(-0.65, Math.min(0.65, (contactX - targetToy.body.position.x) / (targetToy.renderW * 0.5)));
+            if (sideY < 0) {
+              targetToy.targetIndentTop += wy * 0.68;
+              targetToy.indentOffTop += (localX - targetToy.indentOffTop) * 0.35;
+            } else {
+              targetToy.targetIndentBottom += wy * 0.54;
+              targetToy.indentOffBottom += (localX - targetToy.indentOffBottom) * 0.35;
+            }
+          }
+        };
+
+        if (toyA) applyLoad(toyA, bB, -nx, -ny);
+        if (toyB) applyLoad(toyB, bA, nx, ny);
+
+        const isFloorA = pair.bodyA.label === 'floor';
+        const isFloorB = pair.bodyB.label === 'floor';
+        if ((isFloorA && toyB) || (isFloorB && toyA)) {
+          const groundedToy = isFloorA ? toyB : toyA;
+          const speedDown = Math.max(0, groundedToy.body.velocity.y || 0);
+          const extraStackLoad = groundedToy.targetSquishY * 1.8;
+          groundedToy.floorContactIntensity = Math.min(
+            1,
+            Math.max(groundedToy.floorContactIntensity, 0.54 + depth * 0.08 + speedDown * 0.05 + extraStackLoad)
+          );
         }
       }
 
+      let activeFootprintWidth = 0;
+      let maxFloorLoad = 0;
+
       for (const t of toys) {
-        const clampedTarget = Math.min(t.targetLoad, 0.28);
-        const force = (clampedTarget - t.squish) * 0.16;
-        t.squishVel = (t.squishVel + force) * 0.76;
-        t.squish += t.squishVel;
-        t.squish = Math.max(-0.14, Math.min(0.34, t.squish));
+        const b = t.body;
+        const bounds = b.bounds;
+        const gapToFloor = floorY - bounds.max.y;
+        const isGrounded = gapToFloor <= 6 || t.floorContactIntensity > 0.05;
+
+        if (gapToFloor <= 6 && t.floorContactIntensity === 0) {
+          t.floorContactIntensity = Math.max(0, 0.45 * (1 - Math.max(0, gapToFloor) / 6));
+        }
+
+        if (t.floorContactIntensity > 0.02) {
+          const contactW = (bounds.max.x - bounds.min.x) * (0.95 + t.squishY * 0.6);
+          activeFootprintWidth += contactW * t.floorContactIntensity;
+          maxFloorLoad = Math.max(maxFloorLoad, t.floorContactIntensity);
+        }
+
+        // 落地静置时仅有极微 1.4% 贴地自重感，恢复圆润饱满原状
+        const restSeatY = (isGrounded && t.targetSquishY < 0.01) ? 0.014 : 0;
+        const tx = Math.min(0.36, t.targetSquishX);
+        const ty = Math.min(0.36, Math.max(restSeatY, t.targetSquishY));
+
+        // 约 1.1s 记忆棉慢回弹阻尼参数（中途再次挤压无缝衔接）
+        t.squishVelX = (t.squishVelX + (tx - t.squishX) * 0.115) * 0.82;
+        t.squishVelY = (t.squishVelY + (ty - t.squishY) * 0.115) * 0.82;
+        t.squishX = Math.max(-0.10, Math.min(0.38, t.squishX + t.squishVelX));
+        t.squishY = Math.max(-0.10, Math.min(0.38, t.squishY + t.squishVelY));
+
+        // 接触侧加权锚点
+        t.targetAnchorX = t._anchorWgtX > 0.001
+          ? Math.max(-1, Math.min(1, t._anchorSumX / t._anchorWgtX))
+          : 0;
+        t.targetAnchorY = t._anchorWgtY > 0.001
+          ? Math.max(-1, Math.min(1, t._anchorSumY / t._anchorWgtY))
+          : (isGrounded ? 1 : 0);
+
+        t.anchorX += (t.targetAnchorX - t.anchorX) * 0.22;
+        t.anchorY += (t.targetAnchorY - t.anchorY) * 0.22;
+
+        // 局部凹陷平滑过渡
+        t.indentTop += (Math.min(0.24, t.targetIndentTop) - t.indentTop) * 0.20;
+        t.indentBottom += (Math.min(0.18, t.targetIndentBottom) - t.indentBottom) * 0.20;
+        t.indentLeft += (Math.min(0.24, t.targetIndentLeft) - t.indentLeft) * 0.20;
+        t.indentRight += (Math.min(0.24, t.targetIndentRight) - t.indentRight) * 0.20;
+
+        // 加速度惯性驱动局部弹簧（腿部微摆 / 头部轻摇 / 爱心双耳抖动与尖端弯曲）
+        const ax = b.velocity.x - t.prevVx;
+        const ay = b.velocity.y - t.prevVy;
+        t.prevVx = b.velocity.x;
+        t.prevVy = b.velocity.y;
+
+        t.limbVel += (-ax * 0.012 + b.angularVelocity * 0.18 - t.limbSwing * 0.14);
+        t.limbVel *= 0.80;
+        t.limbSwing = Math.max(-0.28, Math.min(0.28, t.limbSwing + t.limbVel));
+
+        t.headVel += (-ax * 0.010 - b.angularVelocity * 0.15 - t.headNod * 0.13);
+        t.headVel *= 0.82;
+        t.headNod = Math.max(-0.22, Math.min(0.22, t.headNod + t.headVel));
+
+        t.lobeVel += ((Math.abs(ax) + Math.abs(ay)) * 0.015 - t.lobeJiggle * 0.15);
+        t.lobeVel *= 0.84;
+        t.lobeJiggle = Math.min(0.26, Math.max(0, t.lobeJiggle + t.lobeVel));
+
+        t.tipVel += (-ax * 0.014 - t.tipBend * 0.15);
+        t.tipVel *= 0.80;
+        t.tipBend = Math.max(-0.26, Math.min(0.26, t.tipBend + t.tipVel));
       }
+
+      const pressureRatio = Math.min(1, activeFootprintWidth / (width * 0.72));
+      const sustainedBgTarget = Math.min(0.78, pressureRatio * 0.75 + maxFloorLoad * 0.18);
+      bgSurge = Math.max(bgSurge * 0.94, sustainedBgTarget);
     }
 
     // =========================================================
-    // 4. 删除模式控制 + 指针交互（与拖拽/长按严格隔离）
+    // 5B. 整图零拆分的 6×6 连续弹性笼状网格计算与双通道绘制
+    // =========================================================
+    function drawWarpedSpriteMesh(drawable, w, h, offsetY, t, now) {
+      const halfW = w * 0.5;
+      const halfH = h * 0.5;
+      const srcW = drawable.naturalWidth || drawable.width;
+      const srcH = drawable.naturalHeight || drawable.height;
+
+      const dTop = t.indentTop * h;
+      const dBot = t.indentBottom * h;
+      const dLeft = t.indentLeft * w;
+      const dRight = t.indentRight * w;
+
+      const lobeOsc = t.type === 'heart'
+        ? Math.sin(now * 0.019 + t.lobePhase) * t.lobeJiggle
+        : 0;
+
+      // 计算 7×7 控制网格顶点坐标
+      for (let iy = 0; iy <= MESH_N; iy++) {
+        const v = iy / MESH_N;       // 0 (顶) -> 1 (底)
+        const ny = v * 2 - 1;        // -1 -> +1
+        for (let ix = 0; ix <= MESH_N; ix++) {
+          const u = ix / MESH_N;     // 0 (左) -> 1 (右)
+          const nx = u * 2 - 1;      // -1 -> +1
+
+          let px = nx * halfW;
+          let py = ny * halfH + offsetY;
+
+          // 1. 四侧接触局部贝塞尔平滑凹陷
+          if (dTop > 0.4 && ny < 0) {
+            const falloffY = Math.pow(-ny, 1.5);
+            const distX = Math.abs(nx - t.indentOffTop);
+            if (distX < 0.78) {
+              const bell = Math.cos((distX / 0.78) * Math.PI * 0.5);
+              py += dTop * falloffY * bell * bell;
+            }
+          }
+          if (dBot > 0.4 && ny > 0) {
+            const falloffY = Math.pow(ny, 1.5);
+            const distX = Math.abs(nx - t.indentOffBottom);
+            if (distX < 0.78) {
+              const bell = Math.cos((distX / 0.78) * Math.PI * 0.5);
+              py -= dBot * falloffY * bell * bell;
+            }
+          }
+          if (dLeft > 0.4 && nx < 0) {
+            const falloffX = Math.pow(-nx, 1.5);
+            const distY = Math.abs(ny - t.indentOffLeft);
+            if (distY < 0.78) {
+              const bell = Math.cos((distY / 0.78) * Math.PI * 0.5);
+              px += dLeft * falloffX * bell * bell;
+            }
+          }
+          if (dRight > 0.4 && nx > 0) {
+            const falloffX = Math.pow(nx, 1.5);
+            const distY = Math.abs(ny - t.indentOffRight);
+            if (distY < 0.78) {
+              const bell = Math.cos((distY / 0.78) * Math.PI * 0.5);
+              px -= dRight * falloffX * bell * bell;
+            }
+          }
+
+          // 2. 分品类连续笼状网格局部动作权重（整图不拆分，零接缝）
+          if (t.type === 'crab') {
+            // 底部四条短腿区域随惯性微摆与受压外八字微撇（幅度克制在自然范围，绝不拉裂）
+            if (v > 0.60) {
+              const legWgt = Math.pow((v - 0.60) / 0.40, 1.35);
+              const sideSign = nx < 0 ? -1 : 1;
+              const splay = (t.squishY * 0.14 - t.squishX * 0.10) * sideSign * halfW;
+              px += (t.limbSwing * halfW * 0.18 + splay) * legWgt;
+              py -= Math.abs(t.limbSwing) * halfH * 0.06 * legWgt * (sideSign > 0 ? 1 : 0.4);
+            }
+          } else if (t.type === 'doll') {
+            const ow = t.outfitWeights || DOLL_VARIANT_WEIGHTS.base;
+            // 上半部头部随惯性轻摇
+            if (v < 0.52 && ow.head > 0) {
+              const headWgt = Math.pow((0.52 - v) / 0.52, 1.25) * ow.head;
+              px += t.headNod * halfW * 0.16 * headWgt;
+            }
+            // 中下部左右手区域（披风款 v1 权重为 0，睡衣款 v2 右手与小星星同区整体联动）
+            if (v >= 0.42 && v <= 0.82 && Math.abs(nx) > 0.38) {
+              const armWgt = Math.sin(((v - 0.42) / 0.40) * Math.PI) * ((Math.abs(nx) - 0.38) / 0.62);
+              const sideW = nx < 0 ? ow.leftHand : ow.rightHand;
+              if (sideW > 0) {
+                px += t.limbSwing * halfW * 0.14 * armWgt * sideW;
+                py += t.limbSwing * (nx < 0 ? -1 : 1) * halfH * 0.09 * armWgt * sideW;
+              }
+            }
+            // 底部双脚缓冲
+            if (v > 0.78 && ow.legs > 0) {
+              const legWgt = ((v - 0.78) / 0.22) * ow.legs;
+              px += Math.sign(nx) * t.squishY * halfW * 0.10 * legWgt;
+            }
+          } else if (t.type === 'heart') {
+            // 上半部左右双圆耳异相波浪抖动 + 横向受压时中央凹谷加深
+            if (v < 0.55) {
+              const topWgt = Math.pow((0.55 - v) / 0.55, 1.2);
+              const earBell = Math.sin(Math.min(1, Math.abs(nx)) * Math.PI);
+              const phaseSign = nx < 0 ? 1 : -1;
+              py += lobeOsc * phaseSign * halfH * 0.18 * topWgt * earBell;
+              if (Math.abs(nx) < 0.28) {
+                const valleyBell = Math.cos((Math.abs(nx) / 0.28) * Math.PI * 0.5);
+                py += t.squishX * halfH * 0.22 * topWgt * valleyBell;
+              }
+            }
+            // 底部尖端柔性弯折缓冲
+            if (v > 0.58) {
+              const tipWgt = Math.pow((v - 0.58) / 0.42, 1.45);
+              px += t.tipBend * halfW * 0.24 * tipWgt;
+              py -= t.squishY * halfH * 0.12 * tipWgt;
+            }
+          }
+
+          const idx = iy * (MESH_N + 1) + ix;
+          meshGridX[idx] = px;
+          meshGridY[idx] = py;
+          meshSrcU[idx] = u * srcW;
+          meshSrcV[idx] = v * srcH;
+        }
+      }
+
+      // 逐格双三角形仿射贴图映射（6×6 = 36 格，手机端稳定 60fps）
+      for (let iy = 0; iy < MESH_N; iy++) {
+        for (let ix = 0; ix < MESH_N; ix++) {
+          const i00 = iy * (MESH_N + 1) + ix;
+          const i10 = i00 + 1;
+          const i01 = i00 + (MESH_N + 1);
+          const i11 = i01 + 1;
+
+          drawTexturedTri(
+            drawable,
+            meshSrcU[i00], meshSrcV[i00], meshSrcU[i10], meshSrcV[i10], meshSrcU[i01], meshSrcV[i01],
+            meshGridX[i00], meshGridY[i00], meshGridX[i10], meshGridY[i10], meshGridX[i01], meshGridY[i01]
+          );
+          drawTexturedTri(
+            drawable,
+            meshSrcU[i10], meshSrcV[i10], meshSrcU[i11], meshSrcV[i11], meshSrcU[i01], meshSrcV[i01],
+            meshGridX[i10], meshGridY[i10], meshGridX[i11], meshGridY[i11], meshGridX[i01], meshGridY[i01]
+          );
+        }
+      }
+    }
+
+    function drawTexturedTri(img, u0, v0, u1, v1, u2, v2, x0, y0, x1, y1, x2, y2) {
+      const du1 = u1 - u0;
+      const dv1 = v1 - v0;
+      const du2 = u2 - u0;
+      const dv2 = v2 - v0;
+      const det = du1 * dv2 - du2 * dv1;
+      if (Math.abs(det) < 1e-5) return;
+
+      const invDet = 1 / det;
+      const dx1 = x1 - x0;
+      const dy1 = y1 - y0;
+      const dx2 = x2 - x0;
+      const dy2 = y2 - y0;
+
+      const a = (dx1 * dv2 - dx2 * dv1) * invDet;
+      const b = (dy1 * dv2 - dy2 * dv1) * invDet;
+      const c = (dx2 * du1 - dx1 * du2) * invDet;
+      const d = (dy2 * du1 - dy1 * du2) * invDet;
+      const e = x0 - a * u0 - c * v0;
+      const f = y0 - b * u0 - d * v0;
+
+      // 略微向外扩张 0.45px 防止相邻三角形接缝漏出亚像素黑线
+      const cx = (x0 + x1 + x2) / 3;
+      const cy = (y0 + y1 + y2) / 3;
+      const expand = (px, py) => {
+        const vx = px - cx;
+        const vy = py - cy;
+        const len = Math.hypot(vx, vy) || 1;
+        return [px + (vx / len) * 0.45, py + (vy / len) * 0.45];
+      };
+      const [ex0, ey0] = expand(x0, y0);
+      const [ex1, ey1] = expand(x1, y1);
+      const [ex2, ey2] = expand(x2, y2);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ex0, ey0);
+      ctx.lineTo(ex1, ey1);
+      ctx.lineTo(ex2, ey2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.transform(a, b, c, d, e, f);
+      ctx.drawImage(img, 0, 0);
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 6. 删除模式控制 + 指针交互（拖拽、轻点音效、长按碎裂）
     // =========================================================
     let deleteMode = false;
     let hoverPointerPos = { x: width * 0.5, y: height * 0.5 };
@@ -1599,14 +2548,14 @@
     }
 
     function shatterToy(toyObj) {
-      if (!toyObj) return;
+      if (!toyObj || !hasMatter) return;
       const { x, y } = toyObj.body.position;
       const type = toyObj.type;
 
       if (type === 'heart') {
         sfx.stopShatterCharge();
-        sfx.heartClick();
-        toyObj.squishVel += 0.24 * SQUISH_BOOST;
+        sfx.heartCrystalChime();
+        toyObj.squishVelY += 0.22;
         Body.setVelocity(toyObj.body, {
           x: (Math.random() - 0.5) * 2.5,
           y: -4.2
@@ -1629,12 +2578,14 @@
         const c1 = createToy('crab', leftPos.x, leftPos.y);
         const c2 = createToy('crab', rightPos.x, rightPos.y);
 
-        Body.setVelocity(c1.body, { x: -2.4, y: -2.6 });
-        Body.setVelocity(c2.body, { x: 2.4, y: -2.6 });
-        Body.setAngularVelocity(c1.body, -0.07);
-        Body.setAngularVelocity(c2.body, 0.07);
-        c1.squishVel += 0.14 * SQUISH_BOOST;
-        c2.squishVel += 0.14 * SQUISH_BOOST;
+        if (c1 && c2) {
+          Body.setVelocity(c1.body, { x: -2.4, y: -2.6 });
+          Body.setVelocity(c2.body, { x: 2.4, y: -2.6 });
+          Body.setAngularVelocity(c1.body, -0.07);
+          Body.setAngularVelocity(c2.body, 0.07);
+          c1.squishVelY += 0.14;
+          c2.squishVelY += 0.14;
+        }
         return;
       }
 
@@ -1655,32 +2606,36 @@
         const h2 = createToy('heart', pRight.x, pRight.y);
         const h3 = createToy('heart', pTop.x, pTop.y);
 
-        Body.setVelocity(h1.body, { x: -2.6, y: -1.8 });
-        Body.setVelocity(h2.body, { x: 2.6, y: -1.8 });
-        Body.setVelocity(h3.body, { x: 0, y: -3.6 });
-        Body.setAngularVelocity(h1.body, -0.09);
-        Body.setAngularVelocity(h2.body, 0.09);
-        Body.setAngularVelocity(h3.body, (Math.random() - 0.5) * 0.08);
-        h1.squishVel += 0.14 * SQUISH_BOOST;
-        h2.squishVel += 0.14 * SQUISH_BOOST;
-        h3.squishVel += 0.14 * SQUISH_BOOST;
+        if (h1 && h2 && h3) {
+          Body.setVelocity(h1.body, { x: -2.6, y: -1.8 });
+          Body.setVelocity(h2.body, { x: 2.6, y: -1.8 });
+          Body.setVelocity(h3.body, { x: 0, y: -3.6 });
+          Body.setAngularVelocity(h1.body, -0.09);
+          Body.setAngularVelocity(h2.body, 0.09);
+          Body.setAngularVelocity(h3.body, (Math.random() - 0.5) * 0.08);
+          h1.squishVelY += 0.14;
+          h2.squishVelY += 0.14;
+          h3.squishVelY += 0.14;
+        }
       }
     }
 
     function triggerTapFeedback(toyObj) {
-      Body.setVelocity(toyObj.body, {
-        x: (Math.random() - 0.5) * 2.2,
-        y: -5.2
-      });
-      Body.setAngularVelocity(toyObj.body, (Math.random() - 0.5) * 0.14);
-      toyObj.squishVel += 0.16 * SQUISH_BOOST;
+      if (hasMatter && toyObj.body) {
+        Body.setVelocity(toyObj.body, {
+          x: (Math.random() - 0.5) * 2.2,
+          y: -5.0
+        });
+        Body.setAngularVelocity(toyObj.body, (Math.random() - 0.5) * 0.14);
+      }
+      toyObj.squishVelY += 0.16;
 
       if (toyObj.type === 'doll') {
         playDollVoice(toyObj.skin?.key || 'base');
       } else if (toyObj.type === 'crab') {
-        sfx.crabClick();
+        playCrabVoiceOrFallback();
       } else if (toyObj.type === 'heart') {
-        sfx.heartClick();
+        sfx.heartCrystalChime();
       }
     }
 
@@ -1707,10 +2662,12 @@
       const elapsed = now - holdStartTime;
       holdProgress = Math.min(1, elapsed / LONG_PRESS_MS);
 
-      Body.setVelocity(holdTargetToy.body, {
-        x: holdTargetToy.body.velocity.x * 0.55,
-        y: holdTargetToy.body.velocity.y * 0.55
-      });
+      if (hasMatter) {
+        Body.setVelocity(holdTargetToy.body, {
+          x: holdTargetToy.body.velocity.x * 0.55,
+          y: holdTargetToy.body.velocity.y * 0.55
+        });
+      }
 
       if (elapsed >= LONG_PRESS_MS) {
         holdTriggered = true;
@@ -1729,6 +2686,7 @@
     }
 
     function hitTestToy(x, y) {
+      if (!hasMatter) return null;
       for (let i = toys.length - 1; i >= 0; i--) {
         const t = toys[i];
         const parts = t.body.parts.slice(1);
@@ -1750,7 +2708,7 @@
     }
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (!splashFinished) return;
+      if (!splashDismissed) return;
       unlockAudioOnGesture();
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
@@ -1778,7 +2736,6 @@
       activePointerId = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       draggedToy = hit;
-      selectedToy = hit;
       pointerPos = { x, y };
       pointerDownPos = { x, y };
       pointerMoved = false;
@@ -1789,7 +2746,6 @@
       holdActive = true;
       holdTriggered = false;
 
-      // 可碎裂模型（玩偶/螃蟹）按住时启动版本 A 预备碎裂蓄力音
       if (hit.type === 'doll' || hit.type === 'crab') {
         sfx.startShatterCharge(LONG_PRESS_MS / 1000);
       }
@@ -1855,7 +2811,7 @@
     canvas.addEventListener('pointercancel', releasePointer);
 
     function applyDragSpring() {
-      if (deleteMode || !draggedToy || !toys.includes(draggedToy)) return;
+      if (!hasMatter || deleteMode || !draggedToy || !toys.includes(draggedToy)) return;
       if (holdActive) return;
 
       const b = draggedToy.body;
@@ -1879,7 +2835,7 @@
     }
 
     // =========================================================
-    // 5. 手机陀螺仪倾斜重力
+    // 7. 手机陀螺仪倾斜重力（保留原有已验证可用逻辑）
     // =========================================================
     const btnGyro = document.getElementById('btn-gyro');
     let gyroEnabled = false;
@@ -1928,7 +2884,7 @@
     });
 
     // =========================================================
-    // 6. 敞开纸盒子加权随机出模 + 晃一晃 + 重置
+    // 8. 敞开纸盒子加权随机出模 + 晃一晃 + 重置
     // =========================================================
     const boxSpawner = document.getElementById('box-spawner');
 
@@ -1958,26 +2914,28 @@
       const dropY = rect.bottom + 14;
       const chosenType = pickWeightedSpawnType();
       const created = createToy(chosenType, dropX, dropY);
-      triggerFloorFeedback(dropX, 0.35);
 
-      Body.setVelocity(created.body, {
-        x: (Math.random() - 0.5) * 3.2,
-        y: 3.6 + Math.random() * 1.4
-      });
-      Body.setAngularVelocity(created.body, (Math.random() - 0.5) * 0.12);
-      created.squishVel += 0.12 * SQUISH_BOOST;
+      if (created && hasMatter) {
+        Body.setVelocity(created.body, {
+          x: (Math.random() - 0.5) * 3.2,
+          y: 3.6 + Math.random() * 1.4
+        });
+        Body.setAngularVelocity(created.body, (Math.random() - 0.5) * 0.12);
+        created.squishVelY += 0.12;
+      }
     });
 
     document.getElementById('btn-shake').addEventListener('click', () => {
       sfx.shake();
-      triggerFloorFeedback(width * 0.5, 0.45);
+      bgSurge = Math.min(1, Math.max(bgSurge, 0.55));
+      if (!hasMatter) return;
       toys.forEach(t => {
         Body.setVelocity(t.body, {
           x: (Math.random() - 0.5) * 14,
           y: -7 - Math.random() * 6
         });
         Body.setAngularVelocity(t.body, (Math.random() - 0.5) * 0.25);
-        t.squishVel += 0.14 * SQUISH_BOOST;
+        t.squishVelY += 0.14;
       });
     });
 
@@ -1988,113 +2946,216 @@
     });
 
     // =========================================================
-    // 7. 黑紫渐变动态背景 + 背景徽标居中缓慢浮动 + 地板线微光 + 渲染循环
+    // 9. 放大版背景联动 + 正面透明亚克力箱景深 + 宽窄受压面积光带
     // =========================================================
-    function drawDynamicPurpleBlackBackground(now) {
-      const t = now * 0.0006;
+    function drawAmplifiedBackground(now) {
+      const t = now * 0.00065;
+      const surge = bgSurge;
 
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-      bgGrad.addColorStop(0.0, '#0A090C');
-      bgGrad.addColorStop(0.62, '#110D1B');
-      bgGrad.addColorStop(0.78, '#3C225E');
-      bgGrad.addColorStop(0.90, '#965CE0');
-      bgGrad.addColorStop(1.0, '#C98EFF');
+      // 若仓库存在完整背景图 bg.png / bg.jpg 则优先铺满绘制，否则使用黑紫极光渐变
+      const fullBgImg = bgFullSprite.img.ready ? bgFullSprite.img : null;
+      if (fullBgImg) {
+        const scale = Math.max(width / fullBgImg.naturalWidth, height / fullBgImg.naturalHeight);
+        const dw = fullBgImg.naturalWidth * scale;
+        const dh = fullBgImg.naturalHeight * scale;
+        ctx.drawImage(fullBgImg, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      } else {
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+        bgGrad.addColorStop(0.0, '#0A090C');
+        bgGrad.addColorStop(0.56, surge > 0.2 ? '#160F26' : '#110D1B');
+        bgGrad.addColorStop(0.76, `rgba(68, 36, 112, ${(0.88 + surge * 0.12).toFixed(3)})`);
+        bgGrad.addColorStop(0.90, `rgba(156, 96, 232, ${(0.88 + surge * 0.12).toFixed(3)})`);
+        bgGrad.addColorStop(1.0, '#C98EFF');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+      }
 
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      const glowBoost = floorFeedback.glow * 0.22;
-
-      const waveX1 = width * (0.35 + Math.sin(t) * 0.12);
-      const waveY1 = height * (0.90 + Math.cos(t * 0.8) * 0.025);
-      const rad1 = Math.max(width, height) * (0.36 + floorFeedback.glow * 0.05);
-      const glow1 = ctx.createRadialGradient(waveX1, waveY1, 10, waveX1, waveY1, rad1);
-      glow1.addColorStop(0, `rgba(201, 142, 255, ${(0.42 + glowBoost).toFixed(3)})`);
-      glow1.addColorStop(0.6, 'rgba(201, 142, 255, 0.12)');
-      glow1.addColorStop(1, 'rgba(201, 142, 255, 0)');
-      ctx.fillStyle = glow1;
-      ctx.fillRect(0, 0, width, height);
-
-      const waveX2 = width * (0.72 + Math.cos(t * 0.7) * 0.14);
-      const waveY2 = height * (0.93 + Math.sin(t * 1.1) * 0.02);
-      const rad2 = Math.max(width, height) * (0.28 + floorFeedback.glow * 0.04);
-      const glow2 = ctx.createRadialGradient(waveX2, waveY2, 8, waveX2, waveY2, rad2);
-      glow2.addColorStop(0, `rgba(224, 182, 255, ${(0.35 + glowBoost * 0.8).toFixed(3)})`);
-      glow2.addColorStop(1, 'rgba(201, 142, 255, 0)');
-      ctx.fillStyle = glow2;
+      // 放大版底部极光光浪（冲击或大面积受压时明显扩大半径与亮度）
+      const mainX = width * (0.5 + Math.sin(t) * 0.12);
+      const mainY = height * 0.89;
+      const mainR = Math.max(width, height) * (0.42 + surge * 0.28);
+      const aurora1 = ctx.createRadialGradient(mainX, mainY, 8, mainX, mainY, mainR);
+      aurora1.addColorStop(0, `rgba(233, 213, 255, ${(0.36 + surge * 0.42).toFixed(3)})`);
+      aurora1.addColorStop(0.48, `rgba(182, 118, 252, ${(0.22 + surge * 0.28).toFixed(3)})`);
+      aurora1.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = aurora1;
       ctx.fillRect(0, 0, width, height);
     }
 
+    function drawFrontAcrylicDepth(now) {
+      const { backLeft, backRight, backTop, backBottom, floorFrontY, floorBackY } = boxGeom;
+
+      ctx.save();
+
+      const backDepthGrad = ctx.createLinearGradient(0, backTop, 0, backBottom);
+      backDepthGrad.addColorStop(0, 'rgba(8, 5, 14, 0.28)');
+      backDepthGrad.addColorStop(1, 'rgba(150, 92, 224, 0.14)');
+      ctx.fillStyle = backDepthGrad;
+      ctx.fillRect(backLeft, backTop, backRight - backLeft, backBottom - backTop);
+
+      const leftGrad = ctx.createLinearGradient(0, 0, backLeft, 0);
+      leftGrad.addColorStop(0, 'rgba(201, 142, 255, 0.11)');
+      leftGrad.addColorStop(1, 'rgba(201, 142, 255, 0)');
+      ctx.fillStyle = leftGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(backLeft, backTop);
+      ctx.lineTo(backLeft, backBottom);
+      ctx.lineTo(0, floorFrontY);
+      ctx.closePath();
+      ctx.fill();
+
+      const rightGrad = ctx.createLinearGradient(width, 0, backRight, 0);
+      rightGrad.addColorStop(0, 'rgba(201, 142, 255, 0.11)');
+      rightGrad.addColorStop(1, 'rgba(201, 142, 255, 0)');
+      ctx.fillStyle = rightGrad;
+      ctx.beginPath();
+      ctx.moveTo(width, 0);
+      ctx.lineTo(backRight, backTop);
+      ctx.lineTo(backRight, backBottom);
+      ctx.lineTo(width, floorFrontY);
+      ctx.closePath();
+      ctx.fill();
+
+      const slabPulse = 0.92 + Math.sin(now * 0.0012) * 0.08 + bgSurge * 0.35;
+      const slabGrad = ctx.createLinearGradient(0, floorBackY, 0, floorFrontY);
+      slabGrad.addColorStop(0, 'rgba(150, 92, 224, 0.14)');
+      slabGrad.addColorStop(1, `rgba(224, 192, 255, ${Math.min(0.68, 0.30 * slabPulse).toFixed(3)})`);
+      ctx.fillStyle = slabGrad;
+      ctx.beginPath();
+      ctx.moveTo(backLeft, floorBackY);
+      ctx.lineTo(backRight, floorBackY);
+      ctx.lineTo(width, floorFrontY);
+      ctx.lineTo(0, floorFrontY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(232, 204, 255, 0.20)';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(backLeft, backTop, backRight - backLeft, backBottom - backTop);
+
+      const seams = [
+        [0, 0, backLeft, backTop],
+        [width, 0, backRight, backTop],
+        [0, floorFrontY, backLeft, floorBackY],
+        [width, floorFrontY, backRight, floorBackY]
+      ];
+      for (const [x1, y1, x2, y2] of seams) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(243, 232, 255, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, width - 2, height - 2);
+
+      ctx.restore();
+    }
+
     function drawFloatingBackgroundLogo(now) {
-      const logoImg = bgLogoSprite.img.ready ? bgLogoSprite.img : null;
-      if (!logoImg) return;
+      // 如果仓库里已放入 bg.png / bg.jpg 整图背景，则不再额外绘制任何重叠水印
+      if (bgFullSprite.img.ready) return;
 
       const slowT = now * 0.0005;
       const driftX = Math.sin(slowT * 0.75) * 6;
       const driftY = Math.cos(slowT) * 8;
       const tilt = Math.sin(slowT * 0.6) * 0.018;
+      const surgeScale = 1 + bgSurge * 0.065;
 
-      const targetW = Math.min(width * 0.72, 340);
-      const aspect = logoImg.naturalHeight / logoImg.naturalWidth || 0.36;
-      const targetH = targetW * aspect;
+      // 如果仓库里已放入 bg_logo.png 或 logo.png，则仅绘制原有图片，绝不绘制文字占位符
+      const logoImg = bgLogoSprite.img.ready ? bgLogoSprite.img : null;
+      if (logoImg) {
+        const targetW = Math.min(width * 0.72, 340);
+        const aspect = logoImg.naturalHeight / logoImg.naturalWidth || 0.36;
+        const targetH = targetW * aspect;
 
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.45, 0.24 + bgSurge * 0.14);
+        ctx.translate(width * 0.5 + driftX, height * 0.42 + driftY);
+        ctx.scale(surgeScale, surgeScale);
+        ctx.rotate(tilt);
+        ctx.drawImage(logoImg, -targetW / 2, -targetH / 2, targetW, targetH);
+        ctx.restore();
+        return;
+      }
+
+      // 仅在无外部背景/徽标图时显示兜底轻柔水印
       ctx.save();
-      ctx.globalAlpha = 0.24;
-      ctx.translate(width * 0.5 + driftX, height * 0.44 + driftY);
+      ctx.translate(width * 0.5 + driftX, height * 0.42 + driftY);
+      ctx.scale(surgeScale, surgeScale);
       ctx.rotate(tilt);
-      ctx.drawImage(logoImg, -targetW / 2, -targetH / 2, targetW, targetH);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(226, 198, 255, ${(0.12 + bgSurge * 0.12).toFixed(3)})`;
+      ctx.font = '800 20px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText("HEINRICH'S", 0, -9);
+      ctx.font = '600 12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText('PLUSH LABORATORY', 0, 12);
       ctx.restore();
     }
 
-    function updateAndDrawFloorLine() {
+    function drawBottomPressureAreaAndFloor() {
       const floorY = height - FLOOR_OFFSET;
-      floorFeedback.glow = Math.max(0, floorFeedback.glow - 0.028);
 
-      if (floorFeedback.rippleActive) {
-        floorFeedback.rippleProgress += 0.042;
-        if (floorFeedback.rippleProgress >= 1) {
-          floorFeedback.rippleActive = false;
-          floorFeedback.rippleProgress = 0;
-        }
+      const footprints = [];
+      for (const t of toys) {
+        if (t.floorContactIntensity <= 0.02 || !t.body) continue;
+        const b = t.body.bounds;
+        const centerX = (b.min.x + b.max.x) * 0.5;
+        const halfW = ((b.max.x - b.min.x) * 0.52) * (1 + t.squishY * 0.6);
+        footprints.push({
+          x: centerX,
+          halfW,
+          intensity: t.floorContactIntensity
+        });
       }
 
       ctx.save();
 
-      if (floorFeedback.glow > 0.01) {
-        const spotW = 130 + floorFeedback.glow * 90;
-        const spotGrad = ctx.createRadialGradient(
-          floorFeedback.rippleX, floorY, 4,
-          floorFeedback.rippleX, floorY, spotW
-        );
-        spotGrad.addColorStop(0, `rgba(233, 213, 255, ${(0.38 * floorFeedback.glow).toFixed(3)})`);
-        spotGrad.addColorStop(0.55, `rgba(201, 142, 255, ${(0.18 * floorFeedback.glow).toFixed(3)})`);
-        spotGrad.addColorStop(1, 'rgba(201, 142, 255, 0)');
-        ctx.fillStyle = spotGrad;
-        ctx.fillRect(0, floorY - 38, width, 68);
-      }
+      for (const fp of footprints) {
+        const rx = fp.halfW * 1.18;
+        const ry = 14 + fp.intensity * 10;
+        const grad = ctx.createRadialGradient(fp.x, floorY, 4, fp.x, floorY, rx);
+        grad.addColorStop(0, `rgba(255, 248, 255, ${(0.55 * fp.intensity).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(216, 180, 254, ${(0.34 * fp.intensity).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(201, 142, 255, 0)');
 
-      if (floorFeedback.rippleActive) {
-        const halfSpan = 28 + floorFeedback.rippleProgress * Math.min(width * 0.42, 220);
-        const alpha = (1 - floorFeedback.rippleProgress) * 0.55;
-        const xStart = Math.max(0, floorFeedback.rippleX - halfSpan);
-        const xEnd = Math.min(width, floorFeedback.rippleX + halfSpan);
-        const segGrad = ctx.createLinearGradient(xStart, floorY, xEnd, floorY);
-        segGrad.addColorStop(0, 'rgba(201, 142, 255, 0)');
-        segGrad.addColorStop(0.5, `rgba(245, 235, 255, ${alpha.toFixed(3)})`);
-        segGrad.addColorStop(1, 'rgba(201, 142, 255, 0)');
-        ctx.strokeStyle = segGrad;
-        ctx.lineWidth = 2.6;
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.moveTo(xStart, floorY);
-        ctx.lineTo(xEnd, floorY);
+        ctx.ellipse(fp.x, floorY, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const barGrad = ctx.createLinearGradient(fp.x - fp.halfW, floorY, fp.x + fp.halfW, floorY);
+        barGrad.addColorStop(0, 'rgba(233, 213, 255, 0)');
+        barGrad.addColorStop(0.25, `rgba(255, 250, 255, ${(0.78 * fp.intensity).toFixed(3)})`);
+        barGrad.addColorStop(0.75, `rgba(255, 250, 255, ${(0.78 * fp.intensity).toFixed(3)})`);
+        barGrad.addColorStop(1, 'rgba(233, 213, 255, 0)');
+        ctx.strokeStyle = barGrad;
+        ctx.lineWidth = 3.2 + fp.intensity * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(fp.x - fp.halfW, floorY);
+        ctx.lineTo(fp.x + fp.halfW, floorY);
         ctx.stroke();
       }
 
-      ctx.strokeStyle = `rgba(232, 198, 255, ${(0.45 + floorFeedback.glow * 0.35).toFixed(3)})`;
-      ctx.lineWidth = 1.5 + floorFeedback.glow * 1.1;
+      ctx.strokeStyle = `rgba(238, 212, 255, ${(0.52 + bgSurge * 0.36).toFixed(3)})`;
+      ctx.lineWidth = 1.8 + bgSurge * 1.1;
       ctx.beginPath();
-      ctx.moveTo(0, floorY);
-      ctx.lineTo(width, floorY);
+      const step = 8;
+      for (let x = 0; x <= width; x += step) {
+        let dipY = 0;
+        for (const fp of footprints) {
+          const dist = Math.abs(x - fp.x);
+          if (dist < fp.halfW * 1.45) {
+            const norm = dist / (fp.halfW * 1.45);
+            const curve = Math.cos(norm * Math.PI * 0.5);
+            dipY += curve * curve * (3.8 * fp.intensity);
+          }
+        }
+        if (x === 0) ctx.moveTo(x, floorY + dipY);
+        else ctx.lineTo(x, floorY + dipY);
+      }
       ctx.stroke();
 
       ctx.restore();
@@ -2110,49 +3171,65 @@
     }
 
     function render(now = performance.now()) {
-      if (gyroEnabled) {
-        world.gravity.x += (targetGravity.x - world.gravity.x) * 0.15;
-        world.gravity.y += (targetGravity.y - world.gravity.y) * 0.15;
+      if (hasMatter) {
+        if (gyroEnabled) {
+          world.gravity.x += (targetGravity.x - world.gravity.x) * 0.15;
+          world.gravity.y += (targetGravity.y - world.gravity.y) * 0.15;
+        }
+
+        updateLongPress(now);
+        applyDragSpring();
+        Engine.update(engine, 1000 / 60);
+        updateSquishAndPressure(now);
       }
 
-      updateLongPress(now);
-      applyDragSpring();
-      Engine.update(engine, 1000 / 60);
-      updateSquishPhysics();
-
       ctx.clearRect(0, 0, width, height);
-      drawDynamicPurpleBlackBackground(now);
+      drawAmplifiedBackground(now);
+      drawFrontAcrylicDepth(now);
       drawFloatingBackgroundLogo(now);
-      updateAndDrawFloorLine();
-
-      const gravMag = Math.hypot(world.gravity.x, world.gravity.y);
-      const gravAngle = gravMag > 0.05 ? Math.atan2(world.gravity.y, world.gravity.x) - Math.PI / 2 : 0;
+      drawBottomPressureAreaAndFloor();
 
       for (const t of toys) {
+        if (!t.body) continue;
         const b = t.body;
         const pos = b.position;
 
         const isHoldingThis = !deleteMode && holdActive && holdTargetToy === t && holdProgress > 0;
         const holdPulse = isHoldingThis ? Math.sin(now * 0.035) * 2.2 * holdProgress : 0;
 
-        const scaleY = 1 - t.squish;
-        const scaleX = 1 + t.squish * 0.62;
+        // 体积守恒全向缩放（横向压扁 -> 纵向鼓出；纵向压扁 -> 横向鼓出）
+        const scaleX = Math.max(0.66, Math.min(1.38, 1 - t.squishX + t.squishY * 0.65));
+        const scaleY = Math.max(0.66, Math.min(1.38, 1 - t.squishY + t.squishX * 0.65));
+
+        // 接触侧锚定偏移：受压面紧贴施压物体/墙壁/地板，形变向对侧展开
+        const shiftX = (t.renderW * 0.5) * (1 - scaleX) * t.anchorX;
+        const shiftY = (t.renderH * 0.5) * (1 - scaleY) * t.anchorY;
         const drawable = getToyDrawable(t);
 
+        // 双通道自适应渲染：静止或极微波动时走单次 drawImage 极速通道；受压/凹陷/局部摆动时激活 6×6 连续网格
+        const hasActiveDeform =
+          (t.indentTop + t.indentBottom + t.indentLeft + t.indentRight) > 0.008 ||
+          Math.abs(t.limbSwing) > 0.015 ||
+          Math.abs(t.headNod) > 0.015 ||
+          t.lobeJiggle > 0.015 ||
+          Math.abs(t.tipBend) > 0.015;
+
         ctx.save();
-        ctx.translate(pos.x + holdPulse, pos.y);
-        ctx.rotate(gravAngle);
+        ctx.translate(pos.x + shiftX + holdPulse, pos.y + shiftY);
         ctx.scale(scaleX, scaleY);
-        ctx.rotate(-gravAngle);
         ctx.rotate(b.angle);
 
-        ctx.drawImage(
-          drawable,
-          -t.renderW / 2,
-          -t.renderH / 2 + t.offsetY,
-          t.renderW,
-          t.renderH
-        );
+        if (hasActiveDeform) {
+          drawWarpedSpriteMesh(drawable, t.renderW, t.renderH, t.offsetY, t, now);
+        } else {
+          ctx.drawImage(
+            drawable,
+            -t.renderW / 2,
+            -t.renderH / 2 + t.offsetY,
+            t.renderW,
+            t.renderH
+          );
+        }
         ctx.restore();
 
         if (isHoldingThis) {
@@ -2179,7 +3256,7 @@
       updateAndDrawParticles();
       drawDeleteCursorBall(now);
 
-      requestAnimationFrame(render);
+    requestAnimationFrame(render);
     }
 
     requestAnimationFrame(render);
