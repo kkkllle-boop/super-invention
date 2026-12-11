@@ -71,30 +71,42 @@
             background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.48) 100%);
         }
 
-        /* 顶部栏：右上角“跳过”（二次访问显示）与彩蛋“返回” */
-        .top-action-btn {
+        /* 顶部功能按钮组（跳过 / 第三幕返回 / 彩蛋返回） */
+        .top-controls {
             position: absolute;
             top: calc(env(safe-area-inset-top, 12px) + 14px);
             right: 16px;
             z-index: 35;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .top-action-btn {
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 6px 13px;
+            padding: 7px 14px;
             border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            background: rgba(8, 8, 10, 0.5);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            color: rgba(250, 248, 242, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.34);
+            background: rgba(12, 12, 15, 0.68);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: rgba(252, 250, 244, 0.94);
             font-family: system-ui, -apple-system, sans-serif;
             font-size: 12px;
             letter-spacing: 0.14em;
             cursor: pointer;
+            transition: transform 0.2s ease, background 0.25s ease, border-color 0.25s ease;
         }
 
         .top-action-btn.visible {
             display: inline-flex;
+        }
+
+        .top-action-btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.18);
         }
 
         /* 序幕与第五幕台词层 */
@@ -133,14 +145,14 @@
         /* 画面局部交互描述文字（上方浮现） */
         #clue-banner {
             position: absolute;
-            top: calc(env(safe-area-inset-top, 16px) + 58px);
+            top: calc(env(safe-area-inset-top, 16px) + 60px);
             left: 50%;
             transform: translateX(-50%) translateY(-6px);
             z-index: 25;
             max-width: 86%;
             padding: 6px 14px;
             border-radius: 999px;
-            background: rgba(8, 8, 10, 0.62);
+            background: rgba(8, 8, 10, 0.64);
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
             color: #f4efe4;
@@ -160,7 +172,7 @@
             transform: translateX(-50%) translateY(0);
         }
 
-        /* 画面局部发光圆圈光标（精简尺寸） */
+        /* 画面局部发光圆圈光标 */
         .hotspot-btn {
             position: absolute;
             z-index: 20;
@@ -236,35 +248,6 @@
         @keyframes ringPulseFaint {
             0% { transform: scale(0.8); opacity: 0.5; }
             100% { transform: scale(1.45); opacity: 0; }
-        }
-
-        /* 第三幕底部低透明度向后指针 */
-        #back-pointer-btn {
-            position: absolute;
-            bottom: calc(env(safe-area-inset-bottom, 16px) + 26px);
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 22;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            width: 44px;
-            height: 36px;
-            border: none;
-            background: transparent;
-            color: rgba(244, 241, 234, 0.24);
-            font-family: system-ui, -apple-system, sans-serif;
-            font-size: 20px;
-            cursor: pointer;
-            transition: opacity 0.25s ease, color 0.25s ease;
-        }
-
-        #back-pointer-btn.visible {
-            display: inline-flex;
-        }
-
-        #back-pointer-btn:active {
-            color: rgba(244, 241, 234, 0.65);
         }
 
         /* 序幕整屏点击区 */
@@ -350,11 +333,12 @@
     <div id="bg-b" class="bg-layer"></div>
     <div class="vignette"></div>
 
-    <!-- 二次访问跳过按钮 -->
-    <button id="skip-btn" class="top-action-btn" type="button">跳过</button>
-
-    <!-- 支线彩蛋（3-3）右上角返回主线第四张按钮 -->
-    <button id="easter-return-btn" class="top-action-btn" type="button">↩ 返回</button>
+    <!-- 顶部控制按钮（避免遮挡下半部分页面） -->
+    <div class="top-controls">
+        <button id="back-pointer-btn" class="top-action-btn" type="button">↩ 回头</button>
+        <button id="easter-return-btn" class="top-action-btn" type="button">↩ 返回</button>
+        <button id="skip-btn" class="top-action-btn" type="button">跳过</button>
+    </div>
 
     <div id="quote-layer">
         <div id="quote-text"></div>
@@ -364,11 +348,8 @@
 
     <div id="prologue-tap" class="active"></div>
 
-    <!-- 动态热点容器（每幕按需生成光圈按钮） -->
+    <!-- 动态热点容器 -->
     <div id="hotspots-container"></div>
-
-    <!-- 第三幕底部向后指针 -->
-    <button id="back-pointer-btn" type="button" aria-label="向后">⌄</button>
 
     <div id="loading-screen">
         <div class="loader-ring"></div>
@@ -383,7 +364,7 @@
 <script>
     // ===== 1. 文件与跳转配置 =====
     const CONFIG = {
-        storageKey: 'heinrich_intro_seen_v3',
+        storageKey: 'heinrich_intro_seen_v4',
         // 主页面准备好后填写路径，例如 '../hub/index.html'
         nextPageUrl: '',
         audio: {
@@ -394,9 +375,9 @@
             doorCinema: './sfx_door_cinema.mp3',  // 第一幕进门：开电影院门
             corridorHum: './sfx_corridor_hum.mp3',// 第二幕走廊：哼唱音频
             comedyHorn: './sfx_comedy_horn.mp3',  // 第二幕右侧海报：喜剧喇叭声
-            back1: './vo_back_1.mp3',             // 第三幕向后指针第 1 下
-            back2: './vo_back_2.mp3',             // 第三幕向后指针第 2 下
-            back3: './vo_back_3.mp3',             // 第三幕向后指针第 3 下
+            back1: './vo_back_1.mp3',             // 第三幕返回/回头按钮第 1 下
+            back2: './vo_back_2.mp3',             // 第三幕返回/回头按钮第 2 下
+            back3: './vo_back_3.mp3',             // 第三幕返回/回头按钮第 3 下
             doorHall: './sfx_door_hall.mp3',      // 第三幕暗门 & 支线 3-2 开门：开影厅门
             branchKeepGoing: './vo_branch_keep_going.mp3', // 支线 3-2 走近门口时触发
             audienceLaugh: './sfx_audience_laugh.mp3',     // 第四幕座椅：观众笑声
@@ -456,10 +437,8 @@
         Object.values(audio).forEach(stopSound);
     }
 
-    // ===== 3. 场景定义（主线 0~5 + 支线 b3_1 / b3_2 / b3_3） =====
-    // 热点坐标 x, y 为画面百分比（0~100），可按实际画面微调
+    // ===== 3. 场景定义 =====
     const SCENES = {
-        // 0: 黑幕序幕
         s0: {
             image: '',
             quote: 'you know me?',
@@ -472,7 +451,6 @@
             }
         },
 
-        // 1: 电影院门口（笑脸解锁进门光圈、水池描述、门光圈推进）
         s1: {
             image: './scene1.jpg',
             quote: '',
@@ -495,8 +473,8 @@
                 },
                 {
                     id: 'pool',
-                    x: 36,
-                    y: 86,
+                    x: 34,
+                    y: 91, // 水池按钮向下挪动一点
                     faint: false,
                     initiallyHidden: false,
                     onClick: () => {
@@ -510,7 +488,7 @@
                     x: 50,
                     y: 66,
                     faint: false,
-                    initiallyHidden: true, // 点击笑脸后才出现
+                    initiallyHidden: true,
                     onClick: () => {
                         startBgm();
                         playSound(audio.doorCinema);
@@ -520,7 +498,6 @@
             ]
         },
 
-        // 2: 红蓝霓虹长廊（右侧海报交互 + 走廊哼唱 + 走廊尽头门光圈）
         s2: {
             image: './scene2.jpg',
             quote: '',
@@ -562,7 +539,6 @@
             }
         },
 
-        // 3: 门缝透光的暗门（开门进第四幕 + 底部向后指针三段语音及第四下跳支线）
         s3: {
             image: './scene3.jpg',
             quote: '',
@@ -589,7 +565,6 @@
             }
         },
 
-        // 支线 3-1: 漆黑长廊中间有一扇门
         b3_1: {
             image: './3-1.jpg',
             quote: '',
@@ -611,7 +586,6 @@
             ]
         },
 
-        // 支线 3-2: 走近门口（进入触发“继续啊，不是你选择的吗？”，点击门口复用原主线第三张开门音频）
         b3_2: {
             image: './3-2.jpg',
             quote: '',
@@ -638,7 +612,7 @@
             }
         },
 
-        // 支线 3-3: 彩蛋（右上角返回符号直接跳转进原主线第四张）
+        // 支线 3-3 彩蛋：返回跳转回第三幕（s3）
         b3_3: {
             image: './3-3.jpg',
             quote: '',
@@ -651,7 +625,6 @@
             }
         },
 
-        // 4: 空座影厅与三脚架相机（座椅交互 + 较小摄像机光圈进第五幕）
         s4: {
             image: './scene4.jpg',
             quote: '',
@@ -689,7 +662,6 @@
             }
         },
 
-        // 5: 摄像机正面 / 取景框阳光草地（草地光圈 + 英文陈述句 + 音频“你认识我。”）
         s5: {
             image: './scene5.jpg',
             quote: 'you know me.',
@@ -722,12 +694,12 @@
     const bgB = document.getElementById('bg-b');
     const skipBtn = document.getElementById('skip-btn');
     const easterReturnBtn = document.getElementById('easter-return-btn');
+    const backPointerBtn = document.getElementById('back-pointer-btn');
     const quoteLayer = document.getElementById('quote-layer');
     const quoteText = document.getElementById('quote-text');
     const clueBanner = document.getElementById('clue-banner');
     const prologueTap = document.getElementById('prologue-tap');
     const hotspotsContainer = document.getElementById('hotspots-container');
-    const backPointerBtn = document.getElementById('back-pointer-btn');
     const loadingScreen = document.getElementById('loading-screen');
     const hubPlaceholder = document.getElementById('hub-placeholder');
     const replayBtn = document.getElementById('replay-btn');
@@ -753,7 +725,7 @@
             s3: ['s4', 'b3_1'],
             b3_1: ['b3_2'],
             b3_2: ['b3_3'],
-            b3_3: ['s4'],
+            b3_3: ['s3'],
             s4: ['s5'],
             s5: []
         };
@@ -785,6 +757,9 @@
 
     function updateTopButtons(scene) {
         const seen = localStorage.getItem(CONFIG.storageKey) === 'true';
+
+        backPointerBtn.classList.toggle('visible', Boolean(scene.showBackPointer));
+
         if (scene.showEasterReturn) {
             skipBtn.classList.remove('visible');
             easterReturnBtn.classList.add('visible');
@@ -866,7 +841,6 @@
 
         hideClueImmediately();
         quoteText.classList.remove('show');
-        backPointerBtn.classList.remove('visible');
         hotspotsContainer.innerHTML = '';
         updateTopButtons(scene);
 
@@ -882,9 +856,6 @@
             } else {
                 prologueTap.classList.remove('active');
                 buildHotspots(scene);
-                if (scene.showBackPointer) {
-                    backPointerBtn.classList.add('visible');
-                }
             }
 
             requestAnimationFrame(() => {
@@ -909,6 +880,7 @@
         localStorage.setItem(CONFIG.storageKey, 'true');
         skipBtn.classList.remove('visible');
         easterReturnBtn.classList.remove('visible');
+        backPointerBtn.classList.remove('visible');
         loadingScreen.classList.add('show');
 
         setTimeout(() => {
@@ -927,7 +899,7 @@
         goToScene('s1');
     });
 
-    // 第三幕底部向后指针：前三下分别播三段语音，第四下跳支线 3-1
+    // 第三幕返回按钮：前三下播三段语音，第四下跳支线 3-1
     backPointerBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         startBgm();
@@ -945,11 +917,11 @@
         }
     });
 
-    // 支线 3-3 右上角返回符号 -> 直接跳转回原主线第四张（s4）
+    // 支线 3-3 彩蛋返回按钮 -> 跳转回第三幕（s3）
     easterReturnBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         startBgm();
-        goToScene('s4');
+        goToScene('s3');
     });
 
     // 二次访问右上角“跳过”
