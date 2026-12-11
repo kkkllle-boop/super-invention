@@ -17,7 +17,7 @@
             width: 100%;
             height: 100%;
             background: #050506;
-            color: #f2efe9;
+            color: #f4f1ea;
             font-family: "Georgia", "Times New Roman", "Noto Serif SC", "Songti SC", serif;
             overflow: hidden;
         }
@@ -32,57 +32,68 @@
             overflow: hidden;
         }
 
-        /* 双图层交替切图，减少闪烁与等待 */
+        /* 双图层交替切图，支持轻微跟手视差 */
         .bg-layer {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+            inset: -3%;
+            width: 106%;
+            height: 106%;
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;
             opacity: 0;
-            transform: scale(1);
-            transition: opacity 0.35s ease, transform 5.5s cubic-bezier(0.22, 1, 0.36, 1);
+            transform: translate3d(0, 0, 0) scale(1);
+            transition: opacity 0.32s ease, transform 6s cubic-bezier(0.22, 1, 0.36, 1);
             will-change: opacity, transform;
         }
 
         .bg-layer.active {
             opacity: 1;
-            transform: scale(1.05);
+            transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.04);
         }
 
-        /* 轻微暗角，不遮挡画面主体 */
+        .bg-layer.shake {
+            animation: microShake 0.22s ease;
+        }
+
+        @keyframes microShake {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(1.03); }
+            25% { transform: translate3d(-4px, 2px, 0) scale(1.03); }
+            75% { transform: translate3d(4px, -2px, 0) scale(1.03); }
+        }
+
+        /* 极轻暗角 */
         .vignette {
             position: absolute;
             inset: 0;
             pointer-events: none;
             z-index: 2;
-            background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.52) 100%);
+            background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.48) 100%);
         }
 
-        /* 极简右上角跳过按钮（仅二次及以后访问显示） */
-        #skip-btn {
+        /* 顶部栏：右上角“跳过”（二次访问显示）与彩蛋“返回” */
+        .top-action-btn {
             position: absolute;
             top: calc(env(safe-area-inset-top, 12px) + 14px);
             right: 16px;
-            z-index: 30;
+            z-index: 35;
             display: none;
             align-items: center;
+            justify-content: center;
             padding: 6px 13px;
             border-radius: 999px;
             border: 1px solid rgba(255, 255, 255, 0.24);
-            background: rgba(8, 8, 10, 0.45);
+            background: rgba(8, 8, 10, 0.5);
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
-            color: rgba(250, 248, 242, 0.85);
+            color: rgba(250, 248, 242, 0.88);
             font-family: system-ui, -apple-system, sans-serif;
             font-size: 12px;
             letter-spacing: 0.14em;
             cursor: pointer;
         }
 
-        #skip-btn.visible {
+        .top-action-btn.visible {
             display: inline-flex;
         }
 
@@ -102,7 +113,7 @@
 
         #quote-layer.top-mode {
             justify-content: flex-start;
-            padding-top: calc(env(safe-area-inset-top, 16px) + 64px);
+            padding-top: calc(env(safe-area-inset-top, 16px) + 62px);
         }
 
         #quote-text {
@@ -110,25 +121,53 @@
             font-weight: 400;
             letter-spacing: 0.16em;
             color: #f6f3ec;
-            text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+            text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92);
             opacity: 0;
-            transition: opacity 0.45s ease;
+            transition: opacity 0.4s ease;
         }
 
         #quote-text.show {
             opacity: 1;
         }
 
-        /* 画面局部发光圆圈光标 */
-        #hotspot {
+        /* 画面局部交互描述文字（上方浮现） */
+        #clue-banner {
+            position: absolute;
+            top: calc(env(safe-area-inset-top, 16px) + 58px);
+            left: 50%;
+            transform: translateX(-50%) translateY(-6px);
+            z-index: 25;
+            max-width: 86%;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(8, 8, 10, 0.62);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            color: #f4efe4;
+            font-size: 13px;
+            letter-spacing: 0.12em;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        #clue-banner.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* 画面局部发光圆圈光标（精简尺寸） */
+        .hotspot-btn {
             position: absolute;
             z-index: 20;
-            left: 50%;
-            top: 50%;
-            width: 58px;
-            height: 58px;
-            margin-left: -29px;
-            margin-top: -29px;
+            width: 38px;
+            height: 38px;
+            margin-left: -19px;
+            margin-top: -19px;
             border: none;
             background: transparent;
             cursor: pointer;
@@ -137,60 +176,98 @@
             justify-content: center;
             opacity: 0;
             transform: scale(0.85);
-            transition: opacity 0.35s ease, transform 0.35s ease;
+            transition: opacity 0.3s ease, transform 0.3s ease;
         }
 
-        #hotspot.visible {
+        .hotspot-btn.visible {
             display: flex;
         }
 
-        #hotspot.show {
+        .hotspot-btn.show {
             opacity: 1;
             transform: scale(1);
         }
 
+        .hotspot-btn.visited {
+            opacity: 0.42;
+        }
+
         .ring-core {
-            width: 14px;
-            height: 14px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
             background: rgba(255, 250, 238, 0.92);
-            box-shadow: 0 0 14px rgba(255, 246, 220, 0.95), 0 0 28px rgba(255, 246, 220, 0.55);
+            box-shadow: 0 0 10px rgba(255, 246, 220, 0.9), 0 0 20px rgba(255, 246, 220, 0.45);
         }
 
         .ring-halo {
             position: absolute;
-            inset: 6px;
+            inset: 5px;
             border-radius: 50%;
-            border: 1.5px solid rgba(255, 250, 238, 0.78);
-            box-shadow: 0 0 12px rgba(255, 248, 228, 0.45);
-            animation: ringPulse 2.1s infinite ease-out;
+            border: 1.2px solid rgba(255, 250, 238, 0.75);
+            animation: ringPulse 2.2s infinite ease-out;
         }
 
-        /* 第二幕走廊尽头光圈：更微弱克制 */
-        #hotspot.faint .ring-core {
-            width: 10px;
-            height: 10px;
-            background: rgba(235, 240, 255, 0.65);
-            box-shadow: 0 0 10px rgba(200, 215, 255, 0.6);
+        /* 第二幕走廊尽头微弱光圈 */
+        .hotspot-btn.faint {
+            width: 30px;
+            height: 30px;
+            margin-left: -15px;
+            margin-top: -15px;
         }
 
-        #hotspot.faint .ring-halo {
-            border-color: rgba(220, 230, 255, 0.4);
-            box-shadow: none;
-            animation: ringPulseFaint 2.6s infinite ease-out;
+        .hotspot-btn.faint .ring-core {
+            width: 7px;
+            height: 7px;
+            background: rgba(232, 238, 255, 0.62);
+            box-shadow: 0 0 8px rgba(195, 210, 255, 0.5);
+        }
+
+        .hotspot-btn.faint .ring-halo {
+            border-color: rgba(215, 225, 255, 0.36);
+            animation: ringPulseFaint 2.7s infinite ease-out;
         }
 
         @keyframes ringPulse {
-            0% { transform: scale(0.75); opacity: 0.9; }
+            0% { transform: scale(0.75); opacity: 0.85; }
             100% { transform: scale(1.65); opacity: 0; }
         }
 
         @keyframes ringPulseFaint {
-            0% { transform: scale(0.8); opacity: 0.55; }
+            0% { transform: scale(0.8); opacity: 0.5; }
             100% { transform: scale(1.45); opacity: 0; }
         }
 
-        /* 序幕整屏可点击区域 */
+        /* 第三幕底部低透明度向后指针 */
+        #back-pointer-btn {
+            position: absolute;
+            bottom: calc(env(safe-area-inset-bottom, 16px) + 26px);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 22;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 36px;
+            border: none;
+            background: transparent;
+            color: rgba(244, 241, 234, 0.24);
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 20px;
+            cursor: pointer;
+            transition: opacity 0.25s ease, color 0.25s ease;
+        }
+
+        #back-pointer-btn.visible {
+            display: inline-flex;
+        }
+
+        #back-pointer-btn:active {
+            color: rgba(244, 241, 234, 0.65);
+        }
+
+        /* 序幕整屏点击区 */
         #prologue-tap {
             position: absolute;
             inset: 0;
@@ -215,7 +292,7 @@
             justify-content: center;
             opacity: 0;
             pointer-events: none;
-            transition: opacity 0.45s ease;
+            transition: opacity 0.4s ease;
         }
 
         #loading-screen.show {
@@ -224,8 +301,8 @@
         }
 
         .loader-ring {
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
             border-radius: 50%;
             border: 1.5px solid rgba(255, 255, 255, 0.14);
             border-top-color: rgba(255, 248, 232, 0.85);
@@ -236,7 +313,7 @@
             to { transform: rotate(360deg); }
         }
 
-        /* 临时主页面占位（后续接入真实主页面后在 CONFIG.nextPageUrl 填写路径） */
+        /* 临时主页面占位（后续接入真实主界面后在 CONFIG.nextPageUrl 填写相对路径） */
         #hub-placeholder {
             position: absolute;
             inset: 0;
@@ -273,18 +350,25 @@
     <div id="bg-b" class="bg-layer"></div>
     <div class="vignette"></div>
 
-    <button id="skip-btn" type="button">跳过</button>
+    <!-- 二次访问跳过按钮 -->
+    <button id="skip-btn" class="top-action-btn" type="button">跳过</button>
+
+    <!-- 支线彩蛋（3-3）右上角返回主线第四张按钮 -->
+    <button id="easter-return-btn" class="top-action-btn" type="button">↩ 返回</button>
 
     <div id="quote-layer">
         <div id="quote-text"></div>
     </div>
 
+    <div id="clue-banner"></div>
+
     <div id="prologue-tap" class="active"></div>
 
-    <button id="hotspot" type="button" aria-label="交互光圈">
-        <span class="ring-halo"></span>
-        <span class="ring-core"></span>
-    </button>
+    <!-- 动态热点容器（每幕按需生成光圈按钮） -->
+    <div id="hotspots-container"></div>
+
+    <!-- 第三幕底部向后指针 -->
+    <button id="back-pointer-btn" type="button" aria-label="向后">⌄</button>
 
     <div id="loading-screen">
         <div class="loader-ring"></div>
@@ -297,167 +381,417 @@
 </div>
 
 <script>
-    // ===== 1. 音频与跳转配置 =====
+    // ===== 1. 文件与跳转配置 =====
     const CONFIG = {
-        storageKey: 'heinrich_intro_seen_v2',
-        // 主页面准备好后填相对路径，例如 '../hub/index.html'
+        storageKey: 'heinrich_intro_seen_v3',
+        // 主页面准备好后填写路径，例如 '../hub/index.html'
         nextPageUrl: '',
         audio: {
-            bgm: './bgm_ambience.mp3',          // 背景音（首次点击后直接循环播放）
-            voKnowMeQ: './vo_know_me_q.mp3',    // 第一句：你认识我？（英文）
-            corridorHum: './sfx_corridor_hum.mp3',// 第二张走廊哼唱音频
-            voWhoAreYou: './vo_who_are_you.mp3', // 第三张门口：你是谁？
-            voKnowMeS: './vo_know_me_s.mp3'     // 第五张：你认识我。（英文陈述句）
+            bgm: './bgm_ambience.mp3',            // 首次点击后直接循环播放的背景音
+            voKnowMeQ: './vo_know_me_q.mp3',      // 黑幕：you know me?
+            laughSmile: './sfx_laugh_smile.mp3',  // 第一幕笑脸：笑声
+            waterPool: './sfx_water_pool.mp3',    // 第一幕水池：水流声
+            doorCinema: './sfx_door_cinema.mp3',  // 第一幕进门：开电影院门
+            corridorHum: './sfx_corridor_hum.mp3',// 第二幕走廊：哼唱音频
+            comedyHorn: './sfx_comedy_horn.mp3',  // 第二幕右侧海报：喜剧喇叭声
+            back1: './vo_back_1.mp3',             // 第三幕向后指针第 1 下
+            back2: './vo_back_2.mp3',             // 第三幕向后指针第 2 下
+            back3: './vo_back_3.mp3',             // 第三幕向后指针第 3 下
+            doorHall: './sfx_door_hall.mp3',      // 第三幕暗门 & 支线 3-2 开门：开影厅门
+            branchKeepGoing: './vo_branch_keep_going.mp3', // 支线 3-2 走近门口时触发
+            audienceLaugh: './sfx_audience_laugh.mp3',     // 第四幕座椅：观众笑声
+            voKnowMeS: './vo_know_me_s.mp3'       // 第五幕草地：英文陈述句 you know me.
         }
     };
 
-    // ===== 2. 五幕场景与光圈坐标（x, y 为画面百分比 0~100） =====
-    const SCENES = [
-        {
-            // Step 0: 黑幕序幕
-            image: '',
-            quote: 'you know me?',
-            quoteTop: false,
-            hotspot: null,
-            onEnter: () => {
-                playOneShot(audioMap.voKnowMeQ);
-            }
-        },
-        {
-            // Step 1: 电影院门口 -> 门的位置出现发光圆圈光标
-            image: './scene1.jpg',
-            quote: '',
-            quoteTop: true,
-            hotspot: { x: 50, y: 69, faint: false },
-            onEnter: () => {
-                startBgmIfNeeded();
-            }
-        },
-        {
-            // Step 2: 红蓝霓虹长廊 -> 走廊尽头门的位置微弱光圈指引 + 哼唱音频
-            image: './scene2.jpg',
-            quote: '',
-            quoteTop: true,
-            hotspot: { x: 50, y: 55, faint: true },
-            onEnter: () => {
-                startBgmIfNeeded();
-                playLoop(audioMap.corridorHum);
-            },
-            onLeave: () => {
-                stopAudio(audioMap.corridorHum);
-            }
-        },
-        {
-            // Step 3: 门缝透光的暗门 -> 门口光圈，点击播放“你是谁？”
-            image: './scene3.jpg',
-            quote: '',
-            quoteTop: true,
-            hotspot: { x: 52, y: 56, faint: false },
-            onEnter: () => {
-                startBgmIfNeeded();
-            },
-            onClickHotspot: () => {
-                playOneShot(audioMap.voWhoAreYou);
-            }
-        },
-        {
-            // Step 4: 空座影厅与三脚架相机 -> 幕布前摄像机位置光圈指引
-            image: './scene4.jpg',
-            quote: '',
-            quoteTop: true,
-            hotspot: { x: 50, y: 49, faint: false },
-            onEnter: () => {
-                startBgmIfNeeded();
-            }
-        },
-        {
-            // Step 5: 摄像机正面 / 取景框阳光草地 -> 草地位置光圈 + 英文陈述句 + 音频“你认识我。”
-            image: './scene5.jpg',
-            quote: 'you know me.',
-            quoteTop: true,
-            hotspot: { x: 50, y: 56, faint: false },
-            isFinal: true,
-            onEnter: () => {
-                startBgmIfNeeded();
-                playOneShot(audioMap.voKnowMeS);
-            }
-        }
-    ];
-
-    // ===== 3. 音频控制 =====
-    function createAudio(src, loop = false) {
+    // ===== 2. 音频管理 =====
+    function makeAudio(src, loop = false) {
         if (!src) return null;
-        const el = new Audio(src);
-        el.loop = loop;
-        el.preload = 'auto';
-        return el;
+        const a = new Audio(src);
+        a.loop = loop;
+        a.preload = 'auto';
+        return a;
     }
 
-    const audioMap = {
-        bgm: createAudio(CONFIG.audio.bgm, true),
-        voKnowMeQ: createAudio(CONFIG.audio.voKnowMeQ, false),
-        corridorHum: createAudio(CONFIG.audio.corridorHum, true),
-        voWhoAreYou: createAudio(CONFIG.audio.voWhoAreYou, false),
-        voKnowMeS: createAudio(CONFIG.audio.voKnowMeS, false)
+    const audio = {
+        bgm: makeAudio(CONFIG.audio.bgm, true),
+        voKnowMeQ: makeAudio(CONFIG.audio.voKnowMeQ, false),
+        laughSmile: makeAudio(CONFIG.audio.laughSmile, false),
+        waterPool: makeAudio(CONFIG.audio.waterPool, false),
+        doorCinema: makeAudio(CONFIG.audio.doorCinema, false),
+        corridorHum: makeAudio(CONFIG.audio.corridorHum, true),
+        comedyHorn: makeAudio(CONFIG.audio.comedyHorn, false),
+        back1: makeAudio(CONFIG.audio.back1, false),
+        back2: makeAudio(CONFIG.audio.back2, false),
+        back3: makeAudio(CONFIG.audio.back3, false),
+        doorHall: makeAudio(CONFIG.audio.doorHall, false),
+        branchKeepGoing: makeAudio(CONFIG.audio.branchKeepGoing, false),
+        audienceLaugh: makeAudio(CONFIG.audio.audienceLaugh, false),
+        voKnowMeS: makeAudio(CONFIG.audio.voKnowMeS, false)
     };
 
-    function startBgmIfNeeded() {
-        if (audioMap.bgm && audioMap.bgm.paused) {
-            audioMap.bgm.play().catch(() => {});
+    let bgmStarted = false;
+    function startBgm() {
+        if (bgmStarted) return;
+        bgmStarted = true;
+        if (audio.bgm) {
+            audio.bgm.volume = 0.55;
+            audio.bgm.play().catch(() => {});
         }
     }
 
-    function playLoop(el) {
+    function playSound(el) {
         if (!el) return;
         el.currentTime = 0;
         el.play().catch(() => {});
     }
 
-    function playOneShot(el) {
-        if (!el) return;
-        el.currentTime = 0;
-        el.play().catch(() => {});
-    }
-
-    function stopAudio(el) {
+    function stopSound(el) {
         if (!el) return;
         el.pause();
         el.currentTime = 0;
     }
 
-    function stopAllAudio() {
-        Object.values(audioMap).forEach(stopAudio);
+    function stopAllSounds() {
+        Object.values(audio).forEach(stopSound);
     }
 
-    // ===== 4. 画面与交互控制 =====
+    // ===== 3. 场景定义（主线 0~5 + 支线 b3_1 / b3_2 / b3_3） =====
+    // 热点坐标 x, y 为画面百分比（0~100），可按实际画面微调
+    const SCENES = {
+        // 0: 黑幕序幕
+        s0: {
+            image: '',
+            quote: 'you know me?',
+            quoteTop: false,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [],
+            onEnter: () => {
+                playSound(audio.voKnowMeQ);
+            }
+        },
+
+        // 1: 电影院门口（笑脸解锁进门光圈、水池描述、门光圈推进）
+        s1: {
+            image: './scene1.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'smile',
+                    x: 50,
+                    y: 29,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.laughSmile);
+                        showClue('一个滑稽但巨大的黄色笑脸');
+                        unlockHotspot('cinema-door');
+                    }
+                },
+                {
+                    id: 'pool',
+                    x: 36,
+                    y: 86,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.waterPool);
+                        showClue('一潭死水，看起来许久没清理');
+                    }
+                },
+                {
+                    id: 'cinema-door',
+                    x: 50,
+                    y: 66,
+                    faint: false,
+                    initiallyHidden: true, // 点击笑脸后才出现
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.doorCinema);
+                        goToScene('s2');
+                    }
+                }
+            ]
+        },
+
+        // 2: 红蓝霓虹长廊（右侧海报交互 + 走廊哼唱 + 走廊尽头门光圈）
+        s2: {
+            image: './scene2.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'poster-right',
+                    x: 84,
+                    y: 55,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.comedyHorn);
+                        triggerShake();
+                        showClue('看起来不像是人类设计的海报');
+                    }
+                },
+                {
+                    id: 'corridor-end',
+                    x: 50,
+                    y: 55,
+                    faint: true,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        goToScene('s3');
+                    }
+                }
+            ],
+            onEnter: () => {
+                startBgm();
+                playSound(audio.corridorHum);
+            },
+            onLeave: () => {
+                stopSound(audio.corridorHum);
+            }
+        },
+
+        // 3: 门缝透光的暗门（开门进第四幕 + 底部向后指针三段语音及第四下跳支线）
+        s3: {
+            image: './scene3.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: true,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'dark-door',
+                    x: 52,
+                    y: 56,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.doorHall);
+                        goToScene('s4');
+                    }
+                }
+            ],
+            onEnter: () => {
+                startBgm();
+                backClickCount = 0;
+            }
+        },
+
+        // 支线 3-1: 漆黑长廊中间有一扇门
+        b3_1: {
+            image: './3-1.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'branch-door-1',
+                    x: 50,
+                    y: 54,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        goToScene('b3_2');
+                    }
+                }
+            ]
+        },
+
+        // 支线 3-2: 走近门口（进入触发“继续啊，不是你选择的吗？”，点击门口复用原主线第三张开门音频）
+        b3_2: {
+            image: './3-2.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'branch-door-2',
+                    x: 50,
+                    y: 54,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.doorHall);
+                        goToScene('b3_3');
+                    }
+                }
+            ],
+            onEnter: () => {
+                startBgm();
+                playSound(audio.branchKeepGoing);
+            }
+        },
+
+        // 支线 3-3: 彩蛋（右上角返回符号直接跳转进原主线第四张）
+        b3_3: {
+            image: './3-3.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: true,
+            hotspots: [],
+            onEnter: () => {
+                startBgm();
+            }
+        },
+
+        // 4: 空座影厅与三脚架相机（座椅交互 + 较小摄像机光圈进第五幕）
+        s4: {
+            image: './scene4.jpg',
+            quote: '',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'seats',
+                    x: 34,
+                    y: 78,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        playSound(audio.audienceLaugh);
+                        triggerShake();
+                        showClue('这是一场什么电影？');
+                    }
+                },
+                {
+                    id: 'camera-tripod',
+                    x: 50,
+                    y: 48,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        goToScene('s5');
+                    }
+                }
+            ],
+            onEnter: () => {
+                startBgm();
+            }
+        },
+
+        // 5: 摄像机正面 / 取景框阳光草地（草地光圈 + 英文陈述句 + 音频“你认识我。”）
+        s5: {
+            image: './scene5.jpg',
+            quote: 'you know me.',
+            quoteTop: true,
+            showBackPointer: false,
+            showEasterReturn: false,
+            hotspots: [
+                {
+                    id: 'grass-lens',
+                    x: 50,
+                    y: 56,
+                    faint: false,
+                    initiallyHidden: false,
+                    onClick: () => {
+                        startBgm();
+                        enterMainPage();
+                    }
+                }
+            ],
+            onEnter: () => {
+                startBgm();
+                playSound(audio.voKnowMeS);
+            }
+        }
+    };
+
+    // ===== 4. DOM 与状态 =====
+    const stage = document.getElementById('stage');
     const bgA = document.getElementById('bg-a');
     const bgB = document.getElementById('bg-b');
     const skipBtn = document.getElementById('skip-btn');
+    const easterReturnBtn = document.getElementById('easter-return-btn');
     const quoteLayer = document.getElementById('quote-layer');
     const quoteText = document.getElementById('quote-text');
+    const clueBanner = document.getElementById('clue-banner');
     const prologueTap = document.getElementById('prologue-tap');
-    const hotspot = document.getElementById('hotspot');
+    const hotspotsContainer = document.getElementById('hotspots-container');
+    const backPointerBtn = document.getElementById('back-pointer-btn');
     const loadingScreen = document.getElementById('loading-screen');
     const hubPlaceholder = document.getElementById('hub-placeholder');
     const replayBtn = document.getElementById('replay-btn');
 
-    let currentStep = 0;
+    let currentKey = 's0';
     let activeBg = 'a';
-    let busy = false;
-    const preloadedSet = new Set();
+    let backClickCount = 0;
+    let clueTimer = null;
+    const preloaded = new Set();
 
-    function preloadNext(stepIndex) {
-        const nextScene = SCENES[stepIndex + 1];
-        if (nextScene && nextScene.image && !preloadedSet.has(nextScene.image)) {
-            preloadedSet.add(nextScene.image);
-            const img = new Image();
-            img.src = nextScene.image;
-        }
+    function preloadImage(src) {
+        if (!src || preloaded.has(src)) return;
+        preloaded.add(src);
+        const img = new Image();
+        img.src = src;
     }
 
-    function updateSkipButton() {
+    function preloadRelatedImages(key) {
+        const map = {
+            s0: ['s1'],
+            s1: ['s2'],
+            s2: ['s3'],
+            s3: ['s4', 'b3_1'],
+            b3_1: ['b3_2'],
+            b3_2: ['b3_3'],
+            b3_3: ['s4'],
+            s4: ['s5'],
+            s5: []
+        };
+        (map[key] || []).forEach(k => {
+            if (SCENES[k] && SCENES[k].image) preloadImage(SCENES[k].image);
+        });
+    }
+
+    function showClue(text) {
+        if (clueTimer) clearTimeout(clueTimer);
+        clueBanner.textContent = text;
+        clueBanner.classList.add('show');
+        clueTimer = setTimeout(() => {
+            clueBanner.classList.remove('show');
+        }, 2800);
+    }
+
+    function hideClueImmediately() {
+        if (clueTimer) clearTimeout(clueTimer);
+        clueBanner.classList.remove('show');
+    }
+
+    function triggerShake() {
+        const activeEl = activeBg === 'a' ? bgA : bgB;
+        activeEl.classList.remove('shake');
+        void activeEl.offsetWidth;
+        activeEl.classList.add('shake');
+    }
+
+    function updateTopButtons(scene) {
         const seen = localStorage.getItem(CONFIG.storageKey) === 'true';
-        skipBtn.classList.toggle('visible', seen);
+        if (scene.showEasterReturn) {
+            skipBtn.classList.remove('visible');
+            easterReturnBtn.classList.add('visible');
+        } else {
+            easterReturnBtn.classList.remove('visible');
+            skipBtn.classList.toggle('visible', seen);
+        }
     }
 
     function setBackground(url) {
@@ -471,79 +805,110 @@
 
         incoming.style.transition = 'none';
         incoming.style.backgroundImage = `url("${url}")`;
-        incoming.style.transform = 'scale(1)';
+        incoming.style.setProperty('--px', '0px');
+        incoming.style.setProperty('--py', '0px');
         incoming.classList.remove('active');
 
         void incoming.offsetWidth;
 
-        incoming.style.transition = 'opacity 0.35s ease, transform 5.5s cubic-bezier(0.22, 1, 0.36, 1)';
+        incoming.style.transition = 'opacity 0.32s ease, transform 6s cubic-bezier(0.22, 1, 0.36, 1)';
         incoming.classList.add('active');
         outgoing.classList.remove('active');
 
         activeBg = activeBg === 'a' ? 'b' : 'a';
     }
 
-    function renderScene(index, immediate = false) {
-        const prevScene = SCENES[currentStep];
-        if (prevScene && typeof prevScene.onLeave === 'function' && index !== currentStep) {
+    function buildHotspots(scene) {
+        hotspotsContainer.innerHTML = '';
+        (scene.hotspots || []).forEach(spot => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'hotspot-btn';
+            btn.dataset.spotId = spot.id;
+            btn.style.left = `${spot.x}%`;
+            btn.style.top = `${spot.y}%`;
+            if (spot.faint) btn.classList.add('faint');
+            btn.innerHTML = `<span class="ring-halo"></span><span class="ring-core"></span>`;
+
+            if (!spot.initiallyHidden) {
+                btn.classList.add('visible');
+                requestAnimationFrame(() => requestAnimationFrame(() => btn.classList.add('show')));
+            }
+
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                btn.classList.add('visited');
+                if (typeof spot.onClick === 'function') {
+                    spot.onClick();
+                }
+            });
+
+            hotspotsContainer.appendChild(btn);
+        });
+    }
+
+    function unlockHotspot(spotId) {
+        const target = hotspotsContainer.querySelector(`[data-spot-id="${spotId}"]`);
+        if (!target) return;
+        target.classList.add('visible');
+        requestAnimationFrame(() => requestAnimationFrame(() => target.classList.add('show')));
+    }
+
+    function goToScene(nextKey, immediate = false) {
+        const prevScene = SCENES[currentKey];
+        if (prevScene && typeof prevScene.onLeave === 'function' && nextKey !== currentKey) {
             prevScene.onLeave();
         }
 
-        currentStep = index;
-        const scene = SCENES[currentStep];
+        currentKey = nextKey;
+        const scene = SCENES[currentKey];
         if (!scene) return;
 
-        busy = true;
-        hotspot.classList.remove('show');
+        hideClueImmediately();
         quoteText.classList.remove('show');
+        backPointerBtn.classList.remove('visible');
+        hotspotsContainer.innerHTML = '';
+        updateTopButtons(scene);
 
-        const applyContent = () => {
+        const applyStep = () => {
             setBackground(scene.image);
-            preloadNext(currentStep);
+            preloadRelatedImages(currentKey);
 
             quoteLayer.classList.toggle('top-mode', Boolean(scene.quoteTop));
             quoteText.textContent = scene.quote || '';
 
-            if (currentStep === 0) {
+            if (currentKey === 's0') {
                 prologueTap.classList.add('active');
-                hotspot.classList.remove('visible');
             } else {
                 prologueTap.classList.remove('active');
-                if (scene.hotspot) {
-                    hotspot.style.left = `${scene.hotspot.x}%`;
-                    hotspot.style.top = `${scene.hotspot.y}%`;
-                    hotspot.classList.toggle('faint', Boolean(scene.hotspot.faint));
-                    hotspot.classList.add('visible');
-                } else {
-                    hotspot.classList.remove('visible');
+                buildHotspots(scene);
+                if (scene.showBackPointer) {
+                    backPointerBtn.classList.add('visible');
                 }
             }
 
             requestAnimationFrame(() => {
                 if (scene.quote) quoteText.classList.add('show');
-                if (scene.hotspot) {
-                    requestAnimationFrame(() => hotspot.classList.add('show'));
-                }
             });
 
             if (typeof scene.onEnter === 'function') {
                 scene.onEnter();
             }
-
-            busy = false;
         };
 
         if (immediate) {
-            applyContent();
+            applyStep();
         } else {
-            setTimeout(applyContent, 200);
+            setTimeout(applyStep, 160);
         }
     }
 
-    function enterMain() {
-        stopAllAudio();
+    function enterMainPage() {
+        stopAllSounds();
+        bgmStarted = false;
         localStorage.setItem(CONFIG.storageKey, 'true');
         skipBtn.classList.remove('visible');
+        easterReturnBtn.classList.remove('visible');
         loadingScreen.classList.add('show');
 
         setTimeout(() => {
@@ -553,47 +918,77 @@
                 loadingScreen.classList.remove('show');
                 hubPlaceholder.classList.add('show');
             }
-        }, 900);
+        }, 750);
     }
 
+    // ===== 5. 事件绑定 =====
     prologueTap.addEventListener('click', () => {
-        if (busy) return;
-        startBgmIfNeeded();
-        renderScene(1);
+        startBgm();
+        goToScene('s1');
     });
 
-    hotspot.addEventListener('click', () => {
-        if (busy) return;
-        startBgmIfNeeded();
-        const scene = SCENES[currentStep];
-        if (!scene) return;
+    // 第三幕底部向后指针：前三下分别播三段语音，第四下跳支线 3-1
+    backPointerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startBgm();
+        backClickCount += 1;
 
-        if (typeof scene.onClickHotspot === 'function') {
-            scene.onClickHotspot();
-        }
-
-        if (scene.isFinal || currentStep >= SCENES.length - 1) {
-            enterMain();
+        if (backClickCount === 1) {
+            playSound(audio.back1);
+        } else if (backClickCount === 2) {
+            playSound(audio.back2);
+        } else if (backClickCount === 3) {
+            playSound(audio.back3);
         } else {
-            renderScene(currentStep + 1);
+            backClickCount = 0;
+            goToScene('b3_1');
         }
     });
 
-    skipBtn.addEventListener('click', () => {
-        if (busy) return;
-        enterMain();
+    // 支线 3-3 右上角返回符号 -> 直接跳转回原主线第四张（s4）
+    easterReturnBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startBgm();
+        goToScene('s4');
     });
 
+    // 二次访问右上角“跳过”
+    skipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        enterMainPage();
+    });
+
+    // 占位页重播
     replayBtn.addEventListener('click', () => {
         hubPlaceholder.classList.remove('show');
-        updateSkipButton();
-        renderScene(0, true);
+        bgmStarted = false;
+        backClickCount = 0;
+        goToScene('s0', true);
     });
 
-    // 初始化：立即渲染黑幕序幕，并预取第一张场景图
-    updateSkipButton();
-    renderScene(0, true);
-    preloadNext(0);
+    // 轻微跟手视差（鼠标 / 触摸滑动）
+    function handlePointerMove(clientX, clientY) {
+        const rect = stage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nx = ((clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((clientY - rect.top) / rect.height - 0.5) * 2;
+        const px = `${(-nx * 6).toFixed(1)}px`;
+        const py = `${(-ny * 6).toFixed(1)}px`;
+        const activeEl = activeBg === 'a' ? bgA : bgB;
+        activeEl.style.setProperty('--px', px);
+        activeEl.style.setProperty('--py', py);
+    }
+
+    stage.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+    stage.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+            handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    // 初始化
+    goToScene('s0', true);
+    preloadRelatedImages('s0');
 </script>
 
 </body>
