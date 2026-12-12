@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>HELLO, HEINRICH!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #0c1624;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        #stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 520px;
+            margin: 0 auto;
+            overflow: hidden;
+            background: url("./bg_cloud_sea.jpg") center center / cover no-repeat;
+        }
+
+        /* 1. 90年代高饱和飘逸花体大标题（默认缩放 132%，漂浮 + 轻微点击弹动） */
+        #title-layer {
+            position: absolute;
+            top: 8.5%;
+            left: 50%;
+            width: 96%;
+            max-width: 490px;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-50%) scale(0.95);
+            transition: opacity 0.75s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #title-layer.show {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+            transform: translateX(-50%) scale(1.32);
+        }
+
+        #title-float-wrap {
+            width: 100%;
+            animation: titleFloat 4.2s ease-in-out infinite;
+            will-change: transform;
+        }
+
+        @keyframes titleFloat {
+            0%, 100% { transform: translateY(0px) rotate(-0.8deg); }
+            50%      { transform: translateY(-9px) rotate(0.8deg); }
+        }
+
+        #title-bounce-wrap {
+            width: 100%;
+            transform-origin: center center;
+            will-change: transform;
+        }
+
+        @keyframes titleSoftDuang {
+            0%   { transform: scale(1, 1); }
+            25%  { transform: scale(1.06, 0.94); }
+            55%  { transform: scale(0.97, 1.03); }
+            80%  { transform: scale(1.01, 0.99); }
+            100% { transform: scale(1, 1); }
+        }
+
+        .title-soft-duang {
+            animation: titleSoftDuang 0.55s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        #title-img {
+            width: 100%;
+            height: auto;
+            display: block;
+            filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.28));
+        }
+
+        /* 2. 后景云层（位于房子顶部与标题下半位置，纯漂浮无交互） */
+        .bg-cloud {
+            position: absolute;
+            z-index: 12;
+            pointer-events: none;
+            opacity: 0.92;
+            will-change: transform;
+        }
+
+        .bg-cloud img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        #bg-cloud-1 {
+            left: -8%;
+            top: 26%;
+            width: min(56vw, 270px);
+            animation: bgCloudDrift1 9s ease-in-out infinite;
+        }
+
+        #bg-cloud-2 {
+            right: -6%;
+            top: 30%;
+            width: min(54vw, 260px);
+            animation: bgCloudDrift2 10.5s ease-in-out infinite;
+        }
+
+        @keyframes bgCloudDrift1 {
+            0%, 100% { transform: translate3d(0px, 0px, 0); }
+            50%      { transform: translate3d(14px, -5px, 0); }
+        }
+
+        @keyframes bgCloudDrift2 {
+            0%, 100% { transform: translate3d(0px, 0px, 0); }
+            50%      { transform: translate3d(-14px, -6px, 0); }
+        }
+
+        /* 3. 空中左倾飞行房子（位置 29%，缩放 115%，左倾 -6°，无地面阴影） */
+        #house-anchor {
+            position: absolute;
+            left: 50%;
+            top: 29%;
+            width: min(82vw, 390px);
+            aspect-ratio: 1 / 1;
+            transform: translateX(-50%) scale(1.15);
+            z-index: 20;
+            cursor: pointer;
+        }
+
+        #house-tilt-wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-origin: center center;
+            transform: rotate(-6deg) scaleY(1.14);
+            will-change: transform;
+        }
+
+        #house-hover-wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            animation: houseSkyHover 3.8s ease-in-out infinite;
+            will-change: transform;
+        }
+
+        @keyframes houseSkyHover {
+            0%, 100% { transform: translateY(0px); }
+            50%      { transform: translateY(-10px); }
+        }
+
+        #house-motion {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-origin: center center;
+            will-change: transform;
+        }
+
+        #house-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+        }
+
+        @keyframes houseDuang {
+            0%   { transform: scale(1, 1) translateY(0); }
+            18%  { transform: scale(1.18, 0.78) translateY(6px); }
+            40%  { transform: scale(0.9, 1.15) translateY(-38px); }
+            62%  { transform: scale(1.07, 0.93) translateY(0); }
+            80%  { transform: scale(0.98, 1.02) translateY(-6px); }
+            100% { transform: scale(1, 1) translateY(0); }
+        }
+
+        .house-duang-play {
+            animation: houseDuang 0.75s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        /* 隐藏门热区（标题出现后才激活，完全透明无框线） */
+        #door-hit {
+            position: absolute;
+            left: 24%;
+            bottom: 6%;
+            width: 22%;
+            height: 42%;
+            background: transparent;
+            border: none;
+            padding: 0;
+            cursor: default;
+            pointer-events: none;
+        }
+
+        #door-hit.active {
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        /* 4. 前景两朵云（上下高度 61%，缩放 124%，左右舒展仅边缘轻微交叠，不挡门） */
+        .fg-cloud {
+            position: absolute;
+            top: 61%;
+            z-index: 26;
+            cursor: pointer;
+            will-change: transform;
+        }
+
+        #fg-cloud-1 {
+            left: -12%;
+            width: min(56vw, 270px);
+            transform: scale(1.24);
+            transform-origin: left center;
+            animation: fgCloudFloat1 4.6s ease-in-out infinite;
+        }
+
+        #fg-cloud-2 {
+            right: -12%;
+            width: min(56vw, 270px);
+            transform: scale(1.24);
+            transform-origin: right center;
+            animation: fgCloudFloat2 5.2s ease-in-out infinite;
+        }
+
+        @keyframes fgCloudFloat1 {
+            0%, 100% { transform: scale(1.24) translate3d(0px, 0px, 0); }
+            50%      { transform: scale(1.24) translate3d(6px, -6px, 0); }
+        }
+
+        @keyframes fgCloudFloat2 {
+            0%, 100% { transform: scale(1.24) translate3d(0px, 0px, 0); }
+            50%      { transform: scale(1.24) translate3d(-6px, -5px, 0); }
+        }
+
+        .cloud-motion {
+            width: 100%;
+            transform-origin: center center;
+            will-change: transform;
+        }
+
+        .cloud-motion img {
+            width: 100%;
+            height: auto;
+            display: block;
+            pointer-events: none;
+        }
+
+        @keyframes cloudDuang {
+            0%   { transform: scale(1, 1); }
+            22%  { transform: scale(1.2, 0.78); }
+            48%  { transform: scale(0.9, 1.14) translateY(-10px); }
+            72%  { transform: scale(1.05, 0.95) translateY(0); }
+            100% { transform: scale(1, 1); }
+        }
+
+        .cloud-duang-play {
+            animation: cloudDuang 0.6s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        /* 5. 标题出现后的提示文字 */
+        #enter-tip {
+            position: absolute;
+            bottom: calc(env(safe-area-inset-bottom, 16px) + 26px);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            color: #fffdf6;
+            font-size: 13px;
+            letter-spacing: 0.22em;
+            text-shadow: 0 2px 10px rgba(10, 35, 75, 0.75);
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.6s ease;
+        }
+
+        #enter-tip.show {
+            opacity: 0.94;
+        }
+
+        /* 进入主游戏过渡层 */
+        #next-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 60;
+            background: #080a0f;
+            color: #f4f1ea;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+        }
+
+        #next-overlay.show {
+            display: flex;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="stage">
+    <!-- 1. 漂浮标题层 -->
+    <div id="title-layer">
+        <div id="title-float-wrap">
+            <div id="title-bounce-wrap">
+                <img id="title-img" src="./title_hello_heinrich.png" alt="HELLO, HEINRICH!" />
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 后景云层（位于房子顶部与标题下半位置，纯漂浮无交互） -->
+    <div id="bg-cloud-1" class="bg-cloud">
+        <img src="./cloud_a.png" alt="" />
+    </div>
+    <div id="bg-cloud-2" class="bg-cloud">
+        <img src="./cloud_b.png" alt="" />
+    </div>
+
+    <!-- 3. 空中左倾飞行房子 -->
+    <div id="house-anchor">
+        <div id="house-tilt-wrap">
+            <div id="house-hover-wrap">
+                <div id="house-motion">
+                    <img id="house-img" src="./house_asset.png" alt="House" />
+                    <button id="door-hit" type="button" aria-label="开门进入游戏"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 前景可弹跳云朵 -->
+    <div id="fg-cloud-1" class="fg-cloud">
+        <div class="cloud-motion" id="fg-cloud-motion-1">
+            <img src="./cloud_a.png" alt="" />
+        </div>
+    </div>
+    <div id="fg-cloud-2" class="fg-cloud">
+        <div class="cloud-motion" id="fg-cloud-motion-2">
+            <img src="./cloud_b.png" alt="" />
+        </div>
+    </div>
+
+    <!-- 5. 标题出现后显示提示 -->
+    <div id="enter-tip">开门进入游戏</div>
+
+    <!-- 6. 过渡占位页（在下方 NEXT_PAGE_URL 填写实际主页面路径后自动跳转） -->
+    <div id="next-overlay">
+        <div style="font-size:18px;letter-spacing:0.22em;">欢迎进入游戏</div>
+    </div>
+</div>
+
+<script>
+    // 后续主界面准备好后填写相对路径，例如 '../hub/index.html'
+    const NEXT_PAGE_URL = '';
+
+    const titleLayer = document.getElementById('title-layer');
+    const titleBounceWrap = document.getElementById('title-bounce-wrap');
+    const houseAnchor = document.getElementById('house-anchor');
+    const houseMotion = document.getElementById('house-motion');
+    const doorHit = document.getElementById('door-hit');
+    const enterTip = document.getElementById('enter-tip');
+    const nextOverlay = document.getElementById('next-overlay');
+
+    const fgCloud1 = document.getElementById('fg-cloud-1');
+    const fgCloud2 = document.getElementById('fg-cloud-2');
+    const fgCloudMotion1 = document.getElementById('fg-cloud-motion-1');
+    const fgCloudMotion2 = document.getElementById('fg-cloud-motion-2');
+
+    let titleUnlocked = false;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        return audioCtx;
+    }
+
+    function playDuangTone(baseFreq = 155, peakFreq = 390) {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(peakFreq, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.36);
+
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.32, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+    }
+
+    function playTitleJingle() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const now = ctx.currentTime + i * 0.08;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.55);
+        });
+    }
+
+    function playDoorTone() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(330, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.18);
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+    }
+
+    function enterGame() {
+        if (!titleUnlocked) return;
+        playDoorTone();
+        setTimeout(() => {
+            if (NEXT_PAGE_URL) {
+                window.location.href = NEXT_PAGE_URL;
+            } else {
+                nextOverlay.classList.add('show');
+            }
+        }, 180);
+    }
+
+    // 点击房子：弹动 + 首次解锁标题与门热区
+    houseAnchor.addEventListener('click', () => {
+        playDuangTone(150, 380);
+        houseMotion.classList.remove('house-duang-play');
+        void houseMotion.offsetWidth;
+        houseMotion.classList.add('house-duang-play');
+
+        if (!titleUnlocked) {
+            titleUnlocked = true;
+            setTimeout(() => {
+                titleLayer.classList.add('show');
+                playTitleJingle();
+            }, 200);
+
+            setTimeout(() => {
+                enterTip.classList.add('show');
+                doorHit.classList.add('active');
+            }, 850);
+        }
+    });
+
+    // 标题出现后，点击标题轻微弹动
+    titleLayer.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!titleUnlocked) return;
+        playDuangTone(440, 620);
+        titleBounceWrap.classList.remove('title-soft-duang');
+        void titleBounceWrap.offsetWidth;
+        titleBounceWrap.classList.add('title-soft-duang');
+    });
+
+    // 门热区点击进入游戏
+    doorHit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        enterGame();
+    });
+
+    // 判断点击坐标是否落在门热区内（确保前景云透明边缘绝不阻挡开门）
+    function isInsideDoorRect(clientX, clientY) {
+        if (!titleUnlocked) return false;
+        const rect = doorHit.getBoundingClientRect();
+        return (
+            clientX >= rect.left &&
+            clientX <= rect.right &&
+            clientY >= rect.top &&
+            clientY <= rect.bottom
+        );
+    }
+
+    function bindCloudTap(cloudEl, motionEl, baseFreq) {
+        cloudEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isInsideDoorRect(e.clientX, e.clientY)) {
+                enterGame();
+                return;
+            }
+            playDuangTone(baseFreq, baseFreq * 2.1);
+            motionEl.classList.remove('cloud-duang-play');
+            void motionEl.offsetWidth;
+            motionEl.classList.add('cloud-duang-play');
+        });
+    }
+
+    bindCloudTap(fgCloud1, fgCloudMotion1, 240);
+    bindCloudTap(fgCloud2, fgCloudMotion2, 275);
+</script>
+
+</body>
+</html>
