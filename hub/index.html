@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>HELLO, HEINRICH!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #07090e;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 9:16 竖屏主舞台 */
+        #stage {
+            position: relative;
+            height: 100vh;
+            max-height: 100%;
+            aspect-ratio: 9 / 16;
+            max-width: 100vw;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 22% 55%, rgba(255, 145, 55, 0.22) 0%, transparent 42%),
+                linear-gradient(180deg, #0d1626 0%, #162238 58%, #1e1916 100%);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+        }
+
+        /* 左上角返回主页面按钮 */
+        #back-home-btn {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 40;
+            padding: 7px 14px;
+            border-radius: 8px;
+            background: rgba(14, 19, 30, 0.78);
+            border: 1px solid rgba(212, 175, 115, 0.45);
+            color: #f3e5c8;
+            font-size: 13px;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: background 0.2s ease, transform 0.12s ease;
+        }
+
+        #back-home-btn:hover {
+            background: rgba(26, 35, 54, 0.92);
+        }
+
+        #back-home-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* 未加载背景图时的空间结构线框 */
+        #sim-grid {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+
+        #sim-grid.hidden {
+            opacity: 0;
+        }
+
+        .sim-zone {
+            position: absolute;
+            border: 1px dashed rgba(212, 175, 115, 0.35);
+            background: rgba(255, 255, 255, 0.02);
+            color: rgba(235, 220, 195, 0.45);
+            font-size: 11px;
+            letter-spacing: 0.1em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 6px;
+        }
+
+        /* 真实房间背景图 */
+        #bg-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        #bg-layer.loaded {
+            display: block;
+        }
+
+        /* 通用可交互物件容器 */
+        .prop-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            z-index: 10;
+            transition: filter 0.25s ease;
+        }
+
+        .prop-node:hover {
+            filter: drop-shadow(0 0 10px rgba(255, 214, 145, 0.45));
+        }
+
+        .prop-inner {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-origin: center bottom;
+            will-change: transform, filter;
+        }
+
+        .prop-img {
+            width: 100%;
+            height: auto;
+            display: none;
+            pointer-events: none;
+        }
+
+        .prop-img.loaded {
+            display: block;
+        }
+
+        /* 默认占位模型样式（贴图加载成功后自动隐藏） */
+        .placeholder-model {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #f4ebd9;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+
+        .placeholder-model.hidden {
+            display: none;
+        }
+
+        .model-crystal {
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), rgba(145, 195, 255, 0.35) 55%, rgba(45, 70, 110, 0.65));
+            border: 1.5px solid rgba(220, 240, 255, 0.7);
+        }
+
+        .model-doll {
+            background: linear-gradient(160deg, rgba(64, 52, 118, 0.85), rgba(28, 34, 66, 0.92));
+            border: 1.5px solid rgba(190, 175, 255, 0.65);
+        }
+
+        .model-phone {
+            aspect-ratio: 16 / 10;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #1b2230, #0d1118);
+            border: 1.5px solid rgba(140, 175, 220, 0.6);
+        }
+
+        /* ================= 专属反馈动画 ================= */
+
+        /* 1. 玩偶：Q弹果冻弹动 */
+        @keyframes dollBounce {
+            0%   { transform: scale(1, 1) rotate(0deg); }
+            18%  { transform: scale(1.22, 0.76) rotate(-4deg); }
+            40%  { transform: scale(0.88, 1.18) translateY(-14%) rotate(5deg); }
+            62%  { transform: scale(1.08, 0.92) translateY(0) rotate(-3deg); }
+            82%  { transform: scale(0.97, 1.03) rotate(1.5deg); }
+            100% { transform: scale(1, 1) rotate(0deg); }
+        }
+        .anim-doll {
+            animation: dollBounce 0.58s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+        }
+
+        /* 2. 水晶球：轻轻跳起 + 星光高光 */
+        @keyframes crystalHop {
+            0%   { transform: translateY(0) scale(1); filter: brightness(1); }
+            30%  { transform: translateY(-22%) scale(1.08); filter: brightness(1.45) drop-shadow(0 0 14px rgba(185, 230, 255, 0.95)); }
+            58%  { transform: translateY(0) scale(0.96); filter: brightness(1.15); }
+            78%  { transform: translateY(-7%) scale(1.02); }
+            100% { transform: translateY(0) scale(1); filter: brightness(1); }
+        }
+        .anim-crystal {
+            animation: crystalHop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 3. 手机：轻微向上抬起 */
+        @keyframes phoneLift {
+            0%   { transform: translateY(0) scale(1); filter: brightness(1); }
+            35%  { transform: translateY(-16%) scale(1.05); filter: brightness(1.22); }
+            75%  { transform: translateY(-12%) scale(1.03); filter: brightness(1.12); }
+            100% { transform: translateY(0) scale(1); filter: brightness(1); }
+        }
+        .anim-phone {
+            animation: phoneLift 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* ================= 跳转确认弹窗 ================= */
+        #confirm-mask {
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+            background: rgba(6, 9, 16, 0.62);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        #confirm-mask.show {
+            display: flex;
+            animation: fadeIn 0.22s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        #confirm-box {
+            width: 100%;
+            max-width: 300px;
+            background: linear-gradient(165deg, rgba(22, 30, 48, 0.95), rgba(13, 17, 27, 0.97));
+            border: 1px solid rgba(212, 175, 115, 0.42);
+            border-radius: 16px;
+            padding: 22px 20px 18px;
+            color: #f3ece0;
+            text-align: center;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+        }
+
+        #confirm-title {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            margin-bottom: 8px;
+            color: #f6dfb6;
+        }
+
+        #confirm-desc {
+            font-size: 13px;
+            color: rgba(235, 226, 210, 0.78);
+            line-height: 1.5;
+            margin-bottom: 18px;
+        }
+
+        .confirm-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .confirm-btn {
+            flex: 1;
+            padding: 9px 0;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 13px;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.2s ease;
+        }
+
+        .confirm-btn:active {
+            transform: scale(0.96);
+        }
+
+        #btn-cancel {
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(235, 226, 210, 0.8);
+        }
+
+        #btn-enter {
+            background: linear-gradient(135deg, #c99b56, #9e7234);
+            border-color: rgba(245, 210, 150, 0.5);
+            color: #120e08;
+            font-weight: 600;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            background: rgba(20, 26, 40, 0.95);
+            border: 1px solid rgba(212, 175, 115, 0.5);
+            color: #f7e6c4;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        #toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div id="stage">
+    <!-- 左上角返回主页面按钮 -->
+    <button type="button" id="back-home-btn">返回主页面</button>
+
+    <!-- 未加载背景图时的空间结构模拟台 -->
+    <div id="sim-grid">
+        <div class="sim-zone" style="left: 0%; top: 44%; width: 22%; height: 34%;">左侧壁炉与石台区</div>
+        <div class="sim-zone" style="left: 22%; top: 4%; width: 42%; height: 68%;">黑框落地窗与雪松露台</div>
+        <div class="sim-zone" style="left: 65%; top: 18%; width: 35%; height: 24%;">二楼休闲区</div>
+        <div class="sim-zone" style="left: 65%; top: 45%; width: 35%; height: 26%;">一楼开放式厨房</div>
+        <div class="sim-zone" style="left: 32%; top: 72%; width: 68%; height: 20%;">右侧藏青大沙发区</div>
+        <div class="sim-zone" style="left: 24%; top: 85%; width: 46%; height: 13%;">前景圆茶几区</div>
+    </div>
+
+    <!-- 房间主背景图 -->
+    <img id="bg-layer" alt="主场景背景" />
+
+    <!-- 1. 水晶球模块 -->
+    <div id="prop-crystal" class="prop-node" data-key="crystal">
+        <div class="prop-inner" id="inner-crystal">
+            <img id="img-crystal" class="prop-img" alt="水晶球" />
+            <div id="model-crystal" class="placeholder-model model-crystal">
+                <span>水晶球</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 玩偶模块（玩具工厂） -->
+    <div id="prop-doll" class="prop-node" data-key="doll">
+        <div class="prop-inner" id="inner-doll">
+            <img id="img-doll" class="prop-img" alt="玩偶" />
+            <div id="model-doll" class="placeholder-model model-doll">
+                <span>玩偶</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 手机模块（聊天） -->
+    <div id="prop-phone" class="prop-node" data-key="phone">
+        <div class="prop-inner" id="inner-phone">
+            <img id="img-phone" class="prop-img" alt="手机" />
+            <div id="model-phone" class="placeholder-model model-phone">
+                <span>手机</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 跳转确认弹窗 -->
+    <div id="confirm-mask">
+        <div id="confirm-box">
+            <div id="confirm-title">是否打开模块？</div>
+            <div id="confirm-desc">即将离开当前客厅场景</div>
+            <div class="confirm-actions">
+                <button type="button" class="confirm-btn" id="btn-cancel">取消</button>
+                <button type="button" class="confirm-btn" id="btn-enter">确认进入</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    /**
+     * ==========================================
+     * 核心配置区：图片文件名与跳转链接
+     * ==========================================
+     */
+    const HOME_URL = "https://kkkllle-boop.github.io/super-invention/start/";
+    const BG_IMAGE_SRC = "./room.jpg"; // 把背景图放进同级目录并命名为 room.jpg（或改为你的实际文件名）
+
+    const MODULE_CONFIG = {
+        doll: {
+            label: "玩具工厂",
+            confirmTitle: "是否打开玩具工厂？",
+            confirmDesc: "要跟着这只猫耳玩偶一起进入《玩具工厂》吗？",
+            url: "https://kkkllle-boop.github.io/super-invention/doll-lab/",
+            imgSrc: "./doll.png", // 把玩偶透明图命名为 doll.png 放进同级目录
+            x: 68.5,
+            y: 83,
+            w: 15.5,
+            animClass: "anim-doll",
+            duration: 580
+        },
+        crystal: {
+            label: "水晶球",
+            confirmTitle: "是否打开水晶球？",
+            confirmDesc: "壁炉上的水晶球正折射着微光，要窥探其中吗？",
+            url: "", // 水晶灯/水晶球模块做好后再填入链接
+            imgSrc: "./crystal.png", // 把水晶球透明图命名为 crystal.png 放进同级目录
+            x: 16,
+            y: 55,
+            w: 6,
+            animClass: "anim-crystal",
+            duration: 550
+        },
+        phone: {
+            label: "手机",
+            confirmTitle: "是否打开手机？",
+            confirmDesc: "茶几上的手机刚刚震动了一下，要查看消息吗？",
+            url: "", // 聊天系统做好后再填入链接
+            imgSrc: "./phone.png", // 把手机透明图命名为 phone.png 放进同级目录
+            x: 62,
+            y: 91.5,
+            w: 8.5,
+            animClass: "anim-phone",
+            duration: 520
+        }
+    };
+
+    let isAnimating = false;
+    let pendingTargetUrl = "";
+    let pendingLabel = "";
+
+    /* 左上角返回主页面 */
+    document.getElementById("back-home-btn").addEventListener("click", () => {
+        if (HOME_URL) {
+            window.location.href = HOME_URL;
+        }
+    });
+
+    /* ================= Web Audio 专属音效合成 ================= */
+    let audioCtx = null;
+    function getAudioCtx() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+        }
+        return audioCtx;
+    }
+
+    // 1. 玩偶：软糯双音节“嗬叽”声
+    function playDollHejiSound() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = "triangle";
+        osc1.frequency.setValueAtTime(290, now);
+        osc1.frequency.exponentialRampToValueAtTime(380, now + 0.11);
+        gain1.gain.setValueAtTime(0.01, now);
+        gain1.gain.linearRampToValueAtTime(0.28, now + 0.02);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.15);
+
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(540, now + 0.13);
+        osc2.frequency.exponentialRampToValueAtTime(860, now + 0.25);
+        osc2.frequency.exponentialRampToValueAtTime(720, now + 0.34);
+        gain2.gain.setValueAtTime(0.01, now + 0.13);
+        gain2.gain.linearRampToValueAtTime(0.26, now + 0.16);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now + 0.13);
+        osc2.stop(now + 0.4);
+    }
+
+    // 2. 水晶球：清脆空灵“冰”一声
+    function playCrystalBingSound() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        [1318.5, 2637.0].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(idx === 0 ? 0.26 : 0.11, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.52);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.55);
+        });
+    }
+
+    // 3. 手机：经典双音短信提示音“嘀嘀”
+    function playPhoneSmsSound() {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        [880, 1174.66].forEach((freq, i) => {
+            const t = now + i * 0.12;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.22, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.18);
+        });
+    }
+
+    /* ================= 布局与资源渲染 ================= */
+    function applyPropLayout(key) {
+        const cfg = MODULE_CONFIG[key];
+        const node = document.getElementById(`prop-${key}`);
+        node.style.left = cfg.x + "%";
+        node.style.top = cfg.y + "%";
+        node.style.width = cfg.w + "%";
+
+        if (cfg.imgSrc) {
+            setPropImage(key, cfg.imgSrc);
+        }
+    }
+
+    function setPropImage(key, src) {
+        const img = document.getElementById(`img-${key}`);
+        const model = document.getElementById(`model-${key}`);
+        img.onload = () => {
+            img.classList.add("loaded");
+            model.classList.add("hidden");
+        };
+        img.src = src;
+    }
+
+    function setBgImage(src) {
+        const bg = document.getElementById("bg-layer");
+        const simGrid = document.getElementById("sim-grid");
+        bg.onload = () => {
+            bg.classList.add("loaded");
+            simGrid.classList.add("hidden");
+        };
+        bg.src = src;
+    }
+
+    if (BG_IMAGE_SRC) setBgImage(BG_IMAGE_SRC);
+    Object.keys(MODULE_CONFIG).forEach(applyPropLayout);
+
+    /* ================= 点击触发反馈与确认弹窗 ================= */
+    const confirmMask = document.getElementById("confirm-mask");
+    const confirmTitle = document.getElementById("confirm-title");
+    const confirmDesc = document.getElementById("confirm-desc");
+
+    document.querySelectorAll(".prop-node").forEach(node => {
+        node.addEventListener("click", () => {
+            if (isAnimating) return;
+            const key = node.dataset.key;
+            const cfg = MODULE_CONFIG[key];
+            const inner = document.getElementById(`inner-${key}`);
+
+            isAnimating = true;
+
+            if (key === "doll") playDollHejiSound();
+            if (key === "crystal") playCrystalBingSound();
+            if (key === "phone") playPhoneSmsSound();
+
+            inner.classList.remove(cfg.animClass);
+            void inner.offsetWidth;
+            inner.classList.add(cfg.animClass);
+
+            setTimeout(() => {
+                inner.classList.remove(cfg.animClass);
+                isAnimating = false;
+
+                pendingTargetUrl = cfg.url;
+                pendingLabel = cfg.label;
+                confirmTitle.textContent = cfg.confirmTitle;
+                confirmDesc.textContent = cfg.confirmDesc;
+                confirmMask.classList.add("show");
+            }, cfg.duration + 60);
+        });
+    });
+
+    document.getElementById("btn-cancel").addEventListener("click", () => {
+        confirmMask.classList.remove("show");
+    });
+
+    document.getElementById("btn-enter").addEventListener("click", () => {
+        confirmMask.classList.remove("show");
+        if (pendingTargetUrl) {
+            window.location.href = pendingTargetUrl;
+        } else {
+            showToast(`【${pendingLabel}】尚未配置跳转链接`);
+        }
+    });
+
+    function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+</script>
+
+</body>
+</html>
