@@ -64,46 +64,22 @@
             transform: scale(0.96);
         }
 
-        /* 未加载背景图时的空间结构线框 */
-        #sim-grid {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            transition: opacity 0.4s ease;
-        }
-
-        #sim-grid.hidden {
-            opacity: 0;
-        }
-
-        .sim-zone {
-            position: absolute;
-            border: 1px dashed rgba(212, 175, 115, 0.35);
-            background: rgba(255, 255, 255, 0.02);
-            color: rgba(235, 220, 195, 0.45);
-            font-size: 11px;
-            letter-spacing: 0.1em;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            padding: 6px;
-        }
-
-        /* 真实房间背景图 */
+        /* 房间主背景图 */
         #bg-layer {
             position: absolute;
             inset: 0;
             width: 100%;
             height: 100%;
             object-fit: cover;
-            display: none;
             pointer-events: none;
             z-index: 1;
+            transition: filter 0.3s ease;
         }
 
-        #bg-layer.loaded {
-            display: block;
+        #stage.phone-open #bg-layer,
+        #stage.phone-open .prop-node {
+            filter: blur(4px) brightness(0.68);
+            pointer-events: none;
         }
 
         /* 通用可交互物件容器 */
@@ -130,53 +106,11 @@
         .prop-img {
             width: 100%;
             height: auto;
-            display: none;
+            display: block;
             pointer-events: none;
         }
 
-        .prop-img.loaded {
-            display: block;
-        }
-
-        /* 默认占位模型样式（贴图加载成功后自动隐藏） */
-        .placeholder-model {
-            width: 100%;
-            aspect-ratio: 1 / 1;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            color: #f4ebd9;
-            backdrop-filter: blur(4px);
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-        }
-
-        .placeholder-model.hidden {
-            display: none;
-        }
-
-        .model-crystal {
-            border-radius: 50%;
-            background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), rgba(145, 195, 255, 0.35) 55%, rgba(45, 70, 110, 0.65));
-            border: 1.5px solid rgba(220, 240, 255, 0.7);
-        }
-
-        .model-doll {
-            background: linear-gradient(160deg, rgba(64, 52, 118, 0.85), rgba(28, 34, 66, 0.92));
-            border: 1.5px solid rgba(190, 175, 255, 0.65);
-        }
-
-        .model-phone {
-            aspect-ratio: 16 / 10;
-            border-radius: 8px;
-            background: linear-gradient(135deg, #1b2230, #0d1118);
-            border: 1.5px solid rgba(140, 175, 220, 0.6);
-        }
-
         /* ================= 专属反馈动画 ================= */
-
-        /* 1. 玩偶：Q弹果冻弹动 */
         @keyframes dollBounce {
             0%   { transform: scale(1, 1) rotate(0deg); }
             18%  { transform: scale(1.22, 0.76) rotate(-4deg); }
@@ -189,7 +123,6 @@
             animation: dollBounce 0.58s cubic-bezier(0.25, 1, 0.5, 1) forwards;
         }
 
-        /* 2. 水晶球：轻轻跳起 + 星光高光 */
         @keyframes crystalHop {
             0%   { transform: translateY(0) scale(1); filter: brightness(1); }
             30%  { transform: translateY(-22%) scale(1.08); filter: brightness(1.45) drop-shadow(0 0 14px rgba(185, 230, 255, 0.95)); }
@@ -201,7 +134,6 @@
             animation: crystalHop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
-        /* 3. 手机：轻微向上抬起 */
         @keyframes phoneLift {
             0%   { transform: translateY(0) scale(1); filter: brightness(1); }
             35%  { transform: translateY(-16%) scale(1.05); filter: brightness(1.22); }
@@ -294,18 +226,362 @@
             font-weight: 600;
         }
 
+        /* ================= 交互手机系统抽屉 ================= */
+        #phone-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 60;
+            background: rgba(5, 8, 15, 0.58);
+            backdrop-filter: blur(6px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px 12px 14px;
+        }
+
+        #phone-overlay.show {
+            display: flex;
+            animation: phoneSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes phoneSlideUp {
+            from { opacity: 0; transform: translateY(24px) scale(0.96); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* 严格锁死修长比例，防止任何情况下出现纵向挤压或横向拉伸 */
+        #phone-device {
+            position: relative;
+            height: 82%;
+            max-height: 760px;
+            aspect-ratio: 9 / 19.5;
+            width: auto;
+            max-width: 92%;
+            flex-shrink: 0;
+        }
+
+        .phone-screen-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+
+        .phone-screen-layer.active {
+            display: block;
+        }
+
+        .phone-shell-img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* 手机桌面图标层 */
+        .app-icon-slot {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.14s ease;
+        }
+
+        .app-icon-slot:active {
+            transform: translate(-50%, -50%) scale(0.9);
+        }
+
+        .app-icon-box {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+        }
+
+        .app-icon-box svg {
+            width: 54%;
+            height: 54%;
+            fill: #ffffff;
+        }
+
+        .app-icon-name {
+            margin-top: 4px;
+            font-size: 10px;
+            color: #ffffff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+            white-space: nowrap;
+            letter-spacing: 0.03em;
+        }
+
+        /* 音乐 APP 内部层 */
+        .music-zone {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 12;
+        }
+
+        /* 黑胶封面旋转层（置于唱针之下） */
+        #music-cover-disc {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            aspect-ratio: 1 / 1;
+            height: auto !important;
+            border-radius: 50%;
+            overflow: hidden;
+            z-index: 10;
+            background: radial-gradient(circle at 35% 30%, #6366f1, #1e1b4b 72%);
+            box-shadow: 0 0 14px rgba(0, 0, 0, 0.65);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #music-cover-disc.spinning {
+            animation: vinylSpin 14s linear infinite;
+        }
+
+        @keyframes vinylSpin {
+            from { transform: translate(-50%, -50%) rotate(0deg); }
+            to   { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        #music-cover-disc::after {
+            content: "";
+            width: 18%;
+            height: 18%;
+            border-radius: 50%;
+            background: #141416;
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            z-index: 2;
+        }
+
+        /* 白色唱针置于封面上方，杜绝穿模 */
+        #music-tonearm {
+            position: absolute;
+            left: 50%;
+            top: 24.5%;
+            width: 24%;
+            height: 22%;
+            transform-origin: 18% 12%;
+            transform: rotate(-24deg);
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        #music-tonearm.playing {
+            transform: rotate(2deg);
+        }
+
+        /* 歌名区：靠左对齐且限制单行省略，防撞右侧爱心 */
+        #music-title-box {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow: hidden;
+            padding-right: 4px;
+            pointer-events: none;
+        }
+
+        #music-song-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #f4f4f6;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+        }
+
+        #music-song-sub {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.5);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+
+        /* 进度条（位于歌名与底部控制键之间） */
+        #music-progress-wrap {
+            position: absolute;
+            left: 50%;
+            top: 76.6%;
+            width: 65%;
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        #music-seek {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 3px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.22);
+            outline: none;
+            cursor: pointer;
+        }
+
+        #music-seek::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+        }
+
+        .music-time-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 8px;
+            color: rgba(255, 255, 255, 0.45);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .music-ctrl-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            cursor: pointer;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+
+        .music-ctrl-btn:active {
+            transform: translate(-50%, -50%) scale(0.88);
+        }
+
+        .music-pill-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 11px;
+            white-space: nowrap;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            padding: 0 8px;
+        }
+
+        .music-pill-btn:active {
+            transform: translate(-50%, -50%) scale(0.92);
+        }
+
+        /* 备忘录 APP 内部层 */
+        .notes-zone {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 12;
+        }
+
+        .notes-header-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 500;
+            color: #f5c451;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .notes-header-btn:active {
+            transform: translate(-50%, -50%) scale(0.92);
+        }
+
+        #notes-textarea {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            resize: none;
+            color: rgba(244, 240, 230, 0.92);
+            font-family: inherit;
+            font-size: 12px;
+            line-height: 1.75;
+            padding: 4px 6px;
+            user-select: text;
+            -webkit-user-select: text;
+            overflow-y: auto;
+        }
+
+        #notes-textarea::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        #notes-counter-box {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.45);
+            font-variant-numeric: tabular-nums;
+            pointer-events: none;
+        }
+
+        #notes-reminder-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 9px;
+            color: rgba(245, 196, 81, 0.65);
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        /* 手机下方收起按钮 */
+        #close-phone-btn {
+            margin-top: 12px;
+            padding: 8px 22px;
+            border-radius: 999px;
+            background: rgba(16, 22, 36, 0.88);
+            border: 1px solid rgba(212, 175, 115, 0.48);
+            color: #f3e5c8;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: transform 0.12s ease, background 0.2s ease;
+        }
+
+        #close-phone-btn:active {
+            transform: scale(0.95);
+        }
+
         #toast {
             position: fixed;
             bottom: 24px;
             left: 50%;
             transform: translateX(-50%);
-            z-index: 100;
+            z-index: 120;
             background: rgba(20, 26, 40, 0.95);
             border: 1px solid rgba(212, 175, 115, 0.5);
             color: #f7e6c4;
             padding: 8px 16px;
             border-radius: 999px;
             font-size: 12px;
+            white-space: nowrap;
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.25s ease;
@@ -322,16 +598,6 @@
     <!-- 左上角返回主页面按钮 -->
     <button type="button" id="back-home-btn">返回主页面</button>
 
-    <!-- 未加载背景图时的空间结构模拟台 -->
-    <div id="sim-grid">
-        <div class="sim-zone" style="left: 0%; top: 44%; width: 22%; height: 34%;">左侧壁炉与石台区</div>
-        <div class="sim-zone" style="left: 22%; top: 4%; width: 42%; height: 68%;">黑框落地窗与雪松露台</div>
-        <div class="sim-zone" style="left: 65%; top: 18%; width: 35%; height: 24%;">二楼休闲区</div>
-        <div class="sim-zone" style="left: 65%; top: 45%; width: 35%; height: 26%;">一楼开放式厨房</div>
-        <div class="sim-zone" style="left: 32%; top: 72%; width: 68%; height: 20%;">右侧藏青大沙发区</div>
-        <div class="sim-zone" style="left: 24%; top: 85%; width: 46%; height: 13%;">前景圆茶几区</div>
-    </div>
-
     <!-- 房间主背景图 -->
     <img id="bg-layer" alt="主场景背景" />
 
@@ -339,9 +605,6 @@
     <div id="prop-crystal" class="prop-node" data-key="crystal">
         <div class="prop-inner" id="inner-crystal">
             <img id="img-crystal" class="prop-img" alt="水晶球" />
-            <div id="model-crystal" class="placeholder-model model-crystal">
-                <span>水晶球</span>
-            </div>
         </div>
     </div>
 
@@ -349,19 +612,13 @@
     <div id="prop-doll" class="prop-node" data-key="doll">
         <div class="prop-inner" id="inner-doll">
             <img id="img-doll" class="prop-img" alt="玩偶" />
-            <div id="model-doll" class="placeholder-model model-doll">
-                <span>玩偶</span>
-            </div>
         </div>
     </div>
 
-    <!-- 3. 手机模块（聊天） -->
+    <!-- 3. 手机模块 -->
     <div id="prop-phone" class="prop-node" data-key="phone">
         <div class="prop-inner" id="inner-phone">
             <img id="img-phone" class="prop-img" alt="手机" />
-            <div id="model-phone" class="placeholder-model model-phone">
-                <span>手机</span>
-            </div>
         </div>
     </div>
 
@@ -376,6 +633,81 @@
             </div>
         </div>
     </div>
+
+    <!-- 交互手机弹窗层 -->
+    <div id="phone-overlay">
+        <div id="phone-device">
+            <!-- 1. 手机主桌面 -->
+            <div id="screen-home" class="phone-screen-layer active">
+                <img id="img-phone-home" class="phone-shell-img" alt="手机桌面" />
+                <div id="home-apps-container"></div>
+            </div>
+
+            <!-- 2. 音乐播放器界面 -->
+            <div id="screen-music" class="phone-screen-layer">
+                <img id="img-phone-music" class="phone-shell-img" alt="音乐界面" />
+
+                <!-- 黑胶中心旋转封面 -->
+                <div id="music-cover-disc" class="music-zone"></div>
+
+                <!-- 顶部白色唱针（置于封面上层） -->
+                <svg id="music-tonearm" viewBox="0 0 100 100">
+                    <circle cx="18" cy="12" r="7" fill="#ffffff" />
+                    <circle cx="18" cy="12" r="3" fill="#222226" />
+                    <path d="M18 12 Q 22 45, 56 68" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round" />
+                    <rect x="50" y="62" width="16" height="9" rx="2" transform="rotate(34 58 66)" fill="#ffffff" />
+                </svg>
+
+                <!-- 歌名空白挂载区 -->
+                <div id="music-title-box" class="music-zone">
+                    <div id="music-song-name">未选择音乐</div>
+                    <div id="music-song-sub">点击右上角导入本地音频</div>
+                </div>
+
+                <!-- 进度条 -->
+                <div id="music-progress-wrap">
+                    <input type="range" id="music-seek" min="0" max="100" value="0" step="0.1" />
+                    <div class="music-time-row">
+                        <span id="music-cur-time">00:00</span>
+                        <span id="music-dur-time">00:00</span>
+                    </div>
+                </div>
+
+                <!-- 交互控制热区 -->
+                <div id="btn-music-back" class="music-zone music-pill-btn">&lt; 返回</div>
+                <div id="btn-music-import" class="music-zone music-pill-btn">+ 导入</div>
+                <div id="btn-music-prev" class="music-zone music-ctrl-btn" title="上一首">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                </div>
+                <div id="btn-music-play" class="music-zone music-ctrl-btn" title="播放/暂停">
+                    <svg id="icon-play" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="icon-pause" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </div>
+                <div id="btn-music-next" class="music-zone music-ctrl-btn" title="下一首">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </div>
+
+                <input type="file" id="music-file-input" accept="audio/*" multiple style="display:none;" />
+            </div>
+
+            <!-- 3. 备忘录界面 -->
+            <div id="screen-notes" class="phone-screen-layer">
+                <img id="img-phone-notes" class="phone-shell-img" alt="备忘录界面" />
+
+                <div id="btn-notes-back" class="notes-zone notes-header-btn">&lt; 返回</div>
+                <div id="btn-notes-save" class="notes-zone notes-header-btn">保存</div>
+
+                <div id="notes-input-wrap" class="notes-zone">
+                    <textarea id="notes-textarea" maxlength="120" placeholder="在此输入随手记（最多120字）..."></textarea>
+                </div>
+
+                <div id="notes-counter-box" class="notes-zone">0 / 120</div>
+                <div id="notes-reminder-box" class="notes-zone">退出主页面后记录会消失哦</div>
+            </div>
+        </div>
+
+        <button type="button" id="close-phone-btn">收起手机</button>
+    </div>
 </div>
 
 <div id="toast"></div>
@@ -383,19 +715,28 @@
 <script>
     /**
      * ==========================================
-     * 核心配置区：图片文件名与跳转链接
+     * 核心配置区：页面链接与资源文件路径
      * ==========================================
      */
     const HOME_URL = "https://kkkllle-boop.github.io/super-invention/start/";
-    const BG_IMAGE_SRC = "./room.jpg"; // 把背景图放进同级目录并命名为 room.jpg（或改为你的实际文件名）
+    const CHAT_URL = ""; // 聊天独立页面做好后在此填入链接
+    const BG_IMAGE_SRC = "./room.jpg";
 
+    /* 手机系统三张透明底贴图路径 */
+    const PHONE_ASSETS = {
+        home: "./phone-home.png",
+        music: "./phone-music.png",
+        notes: "./phone-notes.png"
+    };
+
+    /* 房间场景内三个交互物件配置 */
     const MODULE_CONFIG = {
         doll: {
             label: "玩具工厂",
             confirmTitle: "是否打开玩具工厂？",
             confirmDesc: "要跟着这只猫耳玩偶一起进入《玩具工厂》吗？",
             url: "https://kkkllle-boop.github.io/super-invention/doll-lab/",
-            imgSrc: "./doll.png", // 把玩偶透明图命名为 doll.png 放进同级目录
+            imgSrc: "./doll.png",
             x: 68.5,
             y: 83,
             w: 15.5,
@@ -406,8 +747,8 @@
             label: "水晶球",
             confirmTitle: "是否打开水晶球？",
             confirmDesc: "壁炉上的水晶球正折射着微光，要窥探其中吗？",
-            url: "", // 水晶灯/水晶球模块做好后再填入链接
-            imgSrc: "./crystal.png", // 把水晶球透明图命名为 crystal.png 放进同级目录
+            url: "",
+            imgSrc: "./crystal.png",
             x: 16,
             y: 55,
             w: 6,
@@ -417,9 +758,9 @@
         phone: {
             label: "手机",
             confirmTitle: "是否打开手机？",
-            confirmDesc: "茶几上的手机刚刚震动了一下，要查看消息吗？",
-            url: "", // 聊天系统做好后再填入链接
-            imgSrc: "./phone.png", // 把手机透明图命名为 phone.png 放进同级目录
+            confirmDesc: "茶几上的手机屏幕微微亮起，要拿起来看看吗？",
+            openPhoneDrawer: true,
+            imgSrc: "./phone.png",
             x: 62,
             y: 91.5,
             w: 8.5,
@@ -428,31 +769,110 @@
         }
     };
 
+    /* 桌面 5 个 APP 图标已标定坐标 */
+    const HOME_APPS_CONFIG = [
+        {
+            id: "music",
+            label: "音乐",
+            interactive: true,
+            left: "50%",
+            top: "22.9%",
+            width: "14.5%",
+            borderRadius: "15px",
+            bg: "linear-gradient(145deg, #fa2d48, #c91832)",
+            iconSvg: '<svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>'
+        },
+        {
+            id: "chat",
+            label: "聊天",
+            interactive: true,
+            left: "29.5%",
+            top: "22.9%",
+            width: "14.5%",
+            borderRadius: "15px",
+            bg: "linear-gradient(145deg, #34d399, #059669)",
+            iconSvg: '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>'
+        },
+        {
+            id: "notes",
+            label: "备忘录",
+            interactive: true,
+            left: "50%",
+            top: "38.1%",
+            width: "14.5%",
+            borderRadius: "15px",
+            bg: "linear-gradient(145deg, #fbbf24, #d97706)",
+            iconSvg: '<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2zm-4 8H7v-2h6v2z"/></svg>'
+        },
+        {
+            id: "photos",
+            label: "相册",
+            interactive: false,
+            left: "71.2%",
+            top: "22.9%",
+            width: "14.5%",
+            borderRadius: "15px",
+            bg: "linear-gradient(145deg, #60a5fa, #2563eb)",
+            iconSvg: '<svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>'
+        },
+        {
+            id: "settings",
+            label: "设置",
+            interactive: false,
+            left: "29.5%",
+            top: "38.1%",
+            width: "14.5%",
+            borderRadius: "15px",
+            bg: "linear-gradient(145deg, #9ca3af, #4b5563)",
+            iconSvg: '<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>'
+        }
+    ];
+
+    /* 音乐界面 7 组已标定热区坐标 */
+    const MUSIC_ZONES_CONFIG = {
+        cover_center:    { left: "50.1%", top: "46.2%", width: "30.0%", height: "16.5%" },
+        song_title_slot: { left: "35.8%", top: "72.1%", width: "42.0%", height: "5.5%" },
+        prev_track:      { left: "27.7%", top: "81.4%", width: "15.0%", height: "6.5%" },
+        play_pause:      { left: "48.6%", top: "81.8%", width: "17.0%", height: "7.5%" },
+        next_track:      { left: "70.3%", top: "81.6%", width: "15.0%", height: "6.5%" },
+        back_exit:       { left: "27.8%", top: "19.3%", width: "16.0%", height: "5.5%" },
+        import_music:    { left: "71.6%", top: "19.4%", width: "20.0%", height: "5.5%" }
+    };
+
+    /* 备忘录界面 5 组已标定热区坐标 */
+    const NOTES_ZONES_CONFIG = {
+        back_btn:        { left: "26.0%", top: "18.8%", width: "16.0%", height: "5.0%" },
+        save_btn:        { left: "74.0%", top: "18.8%", width: "16.0%", height: "5.0%" },
+        note_input_area: { left: "50.0%", top: "49.0%", width: "67.0%", height: "52.5%" },
+        char_counter:    { left: "69.0%", top: "79.3%", width: "22.0%", height: "4.0%" },
+        reminder_text:   { left: "49.3%", top: "86.0%", width: "61.0%", height: "5.0%" }
+    };
+
+    /* 内置初始曲目（可替换为你的实际音频文件） */
+    const INITIAL_TRACKS = [
+        { title: "01. Snow Cabin Echo", sub: "默认曲目 · 单曲循环", url: "./track1.mp3" },
+        { title: "02. Midnight Window", sub: "默认曲目 · 单曲循环", url: "./track2.mp3" }
+    ];
+
     let isAnimating = false;
-    let pendingTargetUrl = "";
-    let pendingLabel = "";
+    let pendingAction = null;
 
     /* 左上角返回主页面 */
     document.getElementById("back-home-btn").addEventListener("click", () => {
-        if (HOME_URL) {
-            window.location.href = HOME_URL;
-        }
+        if (HOME_URL) window.location.href = HOME_URL;
     });
 
-    /* ================= Web Audio 专属音效合成 ================= */
+    /* ================= Web Audio 物件点击音效 ================= */
     let audioCtx = null;
     function getAudioCtx() {
         if (!audioCtx) {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (AC) audioCtx = new AC();
         }
-        if (audioCtx && audioCtx.state === "suspended") {
-            audioCtx.resume();
-        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
         return audioCtx;
     }
 
-    // 1. 玩偶：软糯双音节“嗬叽”声
     function playDollHejiSound() {
         const ctx = getAudioCtx();
         if (!ctx) return;
@@ -486,12 +906,10 @@
         osc2.stop(now + 0.4);
     }
 
-    // 2. 水晶球：清脆空灵“冰”一声
     function playCrystalBingSound() {
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
-
         [1318.5, 2637.0].forEach((freq, idx) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
@@ -507,12 +925,10 @@
         });
     }
 
-    // 3. 手机：经典双音短信提示音“嘀嘀”
     function playPhoneSmsSound() {
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
-
         [880, 1174.66].forEach((freq, i) => {
             const t = now + i * 0.12;
             const osc = ctx.createOscillator();
@@ -529,43 +945,20 @@
         });
     }
 
-    /* ================= 布局与资源渲染 ================= */
-    function applyPropLayout(key) {
+    /* ================= 主场景物件布局 ================= */
+    const bgLayer = document.getElementById("bg-layer");
+    if (BG_IMAGE_SRC) bgLayer.src = BG_IMAGE_SRC;
+
+    Object.keys(MODULE_CONFIG).forEach(key => {
         const cfg = MODULE_CONFIG[key];
         const node = document.getElementById(`prop-${key}`);
+        const img = document.getElementById(`img-${key}`);
         node.style.left = cfg.x + "%";
         node.style.top = cfg.y + "%";
         node.style.width = cfg.w + "%";
+        if (cfg.imgSrc) img.src = cfg.imgSrc;
+    });
 
-        if (cfg.imgSrc) {
-            setPropImage(key, cfg.imgSrc);
-        }
-    }
-
-    function setPropImage(key, src) {
-        const img = document.getElementById(`img-${key}`);
-        const model = document.getElementById(`model-${key}`);
-        img.onload = () => {
-            img.classList.add("loaded");
-            model.classList.add("hidden");
-        };
-        img.src = src;
-    }
-
-    function setBgImage(src) {
-        const bg = document.getElementById("bg-layer");
-        const simGrid = document.getElementById("sim-grid");
-        bg.onload = () => {
-            bg.classList.add("loaded");
-            simGrid.classList.add("hidden");
-        };
-        bg.src = src;
-    }
-
-    if (BG_IMAGE_SRC) setBgImage(BG_IMAGE_SRC);
-    Object.keys(MODULE_CONFIG).forEach(applyPropLayout);
-
-    /* ================= 点击触发反馈与确认弹窗 ================= */
     const confirmMask = document.getElementById("confirm-mask");
     const confirmTitle = document.getElementById("confirm-title");
     const confirmDesc = document.getElementById("confirm-desc");
@@ -578,7 +971,6 @@
             const inner = document.getElementById(`inner-${key}`);
 
             isAnimating = true;
-
             if (key === "doll") playDollHejiSound();
             if (key === "crystal") playCrystalBingSound();
             if (key === "phone") playPhoneSmsSound();
@@ -591,8 +983,7 @@
                 inner.classList.remove(cfg.animClass);
                 isAnimating = false;
 
-                pendingTargetUrl = cfg.url;
-                pendingLabel = cfg.label;
+                pendingAction = cfg;
                 confirmTitle.textContent = cfg.confirmTitle;
                 confirmDesc.textContent = cfg.confirmDesc;
                 confirmMask.classList.add("show");
@@ -606,11 +997,277 @@
 
     document.getElementById("btn-enter").addEventListener("click", () => {
         confirmMask.classList.remove("show");
-        if (pendingTargetUrl) {
-            window.location.href = pendingTargetUrl;
+        if (!pendingAction) return;
+        if (pendingAction.openPhoneDrawer) {
+            openPhoneSystem();
+        } else if (pendingAction.url) {
+            window.location.href = pendingAction.url;
         } else {
-            showToast(`【${pendingLabel}】尚未配置跳转链接`);
+            showToast(`【${pendingAction.label}】尚未配置跳转链接`);
         }
+    });
+
+    /* ================= 交互手机系统初始化 ================= */
+    const stageEl = document.getElementById("stage");
+    const phoneOverlay = document.getElementById("phone-overlay");
+    const phoneDevice = document.getElementById("phone-device");
+
+    const imgPhoneHome = document.getElementById("img-phone-home");
+    const imgPhoneMusic = document.getElementById("img-phone-music");
+    const imgPhoneNotes = document.getElementById("img-phone-notes");
+
+    // 锁定原图自然宽高比，防止在不同设备上出现纵向挤压或拉伸
+    imgPhoneHome.onload = () => {
+        if (imgPhoneHome.naturalWidth && imgPhoneHome.naturalHeight) {
+            phoneDevice.style.aspectRatio = `${imgPhoneHome.naturalWidth} / ${imgPhoneHome.naturalHeight}`;
+        }
+    };
+
+    imgPhoneHome.src = PHONE_ASSETS.home;
+    imgPhoneMusic.src = PHONE_ASSETS.music;
+    imgPhoneNotes.src = PHONE_ASSETS.notes;
+
+    function openPhoneSystem() {
+        stageEl.classList.add("phone-open");
+        phoneOverlay.classList.add("show");
+        switchPhoneScreen("home");
+    }
+
+    function closePhoneSystem() {
+        phoneOverlay.classList.remove("show");
+        stageEl.classList.remove("phone-open");
+    }
+
+    document.getElementById("close-phone-btn").addEventListener("click", closePhoneSystem);
+
+    function switchPhoneScreen(screenName) {
+        document.querySelectorAll(".phone-screen-layer").forEach(el => el.classList.remove("active"));
+        document.getElementById(`screen-${screenName}`).classList.add("active");
+    }
+
+    /* 渲染手机桌面 5 个 APP 图标 */
+    const homeAppsContainer = document.getElementById("home-apps-container");
+    HOME_APPS_CONFIG.forEach(app => {
+        const slot = document.createElement("div");
+        slot.className = "app-icon-slot";
+        slot.style.left = app.left;
+        slot.style.top = app.top;
+        slot.style.width = app.width;
+
+        slot.innerHTML = `
+            <div class="app-icon-box" style="background:${app.bg}; border-radius:${app.borderRadius};">
+                ${app.iconSvg}
+            </div>
+            <span class="app-icon-name">${app.label}</span>
+        `;
+
+        slot.addEventListener("click", () => {
+            if (!app.interactive) {
+                showToast(`【${app.label}】暂未开放`);
+                return;
+            }
+            if (app.id === "music") {
+                switchPhoneScreen("music");
+            } else if (app.id === "notes") {
+                switchPhoneScreen("notes");
+            } else if (app.id === "chat") {
+                if (CHAT_URL) {
+                    window.location.href = CHAT_URL;
+                } else {
+                    showToast("聊天页面链接尚未配置");
+                }
+            }
+        });
+
+        homeAppsContainer.appendChild(slot);
+    });
+
+    /* 应用几何坐标辅助函数 */
+    function applyZoneRect(el, rect) {
+        el.style.left = rect.left;
+        el.style.top = rect.top;
+        el.style.width = rect.width;
+        el.style.height = rect.height;
+    }
+
+    /* ================= 全局后台单曲循环音乐系统 ================= */
+    const globalAudio = new Audio();
+    globalAudio.loop = true; // 单曲循环，除非主动切歌
+
+    let playlist = [...INITIAL_TRACKS];
+    let currentTrackIdx = 0;
+
+    const musicCoverDisc = document.getElementById("music-cover-disc");
+    const musicTonearm = document.getElementById("music-tonearm");
+    const musicSongName = document.getElementById("music-song-name");
+    const musicSongSub = document.getElementById("music-song-sub");
+    const musicSeek = document.getElementById("music-seek");
+    const musicCurTime = document.getElementById("music-cur-time");
+    const musicDurTime = document.getElementById("music-dur-time");
+    const iconPlay = document.getElementById("icon-play");
+    const iconPause = document.getElementById("icon-pause");
+
+    applyZoneRect(musicCoverDisc, MUSIC_ZONES_CONFIG.cover_center);
+    applyZoneRect(document.getElementById("music-title-box"), MUSIC_ZONES_CONFIG.song_title_slot);
+    applyZoneRect(document.getElementById("btn-music-prev"), MUSIC_ZONES_CONFIG.prev_track);
+    applyZoneRect(document.getElementById("btn-music-play"), MUSIC_ZONES_CONFIG.play_pause);
+    applyZoneRect(document.getElementById("btn-music-next"), MUSIC_ZONES_CONFIG.next_track);
+    applyZoneRect(document.getElementById("btn-music-back"), MUSIC_ZONES_CONFIG.back_exit);
+    applyZoneRect(document.getElementById("btn-music-import"), MUSIC_ZONES_CONFIG.import_music);
+
+    function formatTime(sec) {
+        if (!isFinite(sec) || sec < 0) return "00:00";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function syncMusicVisualState(playing) {
+        if (playing) {
+            musicCoverDisc.classList.add("spinning");
+            musicTonearm.classList.add("playing");
+            iconPlay.style.display = "none";
+            iconPause.style.display = "block";
+        } else {
+            musicCoverDisc.classList.remove("spinning");
+            musicTonearm.classList.remove("playing");
+            iconPlay.style.display = "block";
+            iconPause.style.display = "none";
+        }
+    }
+
+    function loadTrack(index, autoPlay = false) {
+        if (!playlist.length) return;
+        currentTrackIdx = (index + playlist.length) % playlist.length;
+        const track = playlist[currentTrackIdx];
+        musicSongName.textContent = track.title;
+        musicSongSub.textContent = `${track.sub} · ${currentTrackIdx + 1}/${playlist.length}`;
+        globalAudio.src = track.url;
+        globalAudio.loop = true;
+        musicSeek.value = 0;
+        musicCurTime.textContent = "00:00";
+        musicDurTime.textContent = "00:00";
+
+        if (autoPlay) {
+            globalAudio.play()
+                .then(() => syncMusicVisualState(true))
+                .catch(() => {
+                    syncMusicVisualState(false);
+                    showToast("音频未加载，可点击右上角 + 导入本地音乐");
+                });
+        } else {
+            syncMusicVisualState(false);
+        }
+    }
+
+    // 初始化首曲信息（不自动强播，等待用户点击播放）
+    if (playlist.length) {
+        musicSongName.textContent = playlist[0].title;
+        musicSongSub.textContent = `${playlist[0].sub} · 1/${playlist.length}`;
+    }
+
+    document.getElementById("btn-music-play").addEventListener("click", () => {
+        if (!playlist.length) {
+            showToast("请先点击右上角 + 导入本地音频");
+            return;
+        }
+        if (!globalAudio.src) {
+            loadTrack(currentTrackIdx, true);
+            return;
+        }
+        if (globalAudio.paused) {
+            globalAudio.play()
+                .then(() => syncMusicVisualState(true))
+                .catch(() => showToast("音频无法播放，请尝试导入本地文件"));
+        } else {
+            globalAudio.pause();
+            syncMusicVisualState(false);
+        }
+    });
+
+    document.getElementById("btn-music-prev").addEventListener("click", () => {
+        loadTrack(currentTrackIdx - 1, true);
+    });
+
+    document.getElementById("btn-music-next").addEventListener("click", () => {
+        loadTrack(currentTrackIdx + 1, true);
+    });
+
+    document.getElementById("btn-music-back").addEventListener("click", () => {
+        switchPhoneScreen("home");
+    });
+
+    globalAudio.addEventListener("timeupdate", () => {
+        if (globalAudio.duration) {
+            musicSeek.value = (globalAudio.currentTime / globalAudio.duration) * 100;
+            musicCurTime.textContent = formatTime(globalAudio.currentTime);
+            musicDurTime.textContent = formatTime(globalAudio.duration);
+        }
+    });
+
+    musicSeek.addEventListener("input", () => {
+        if (globalAudio.duration) {
+            globalAudio.currentTime = (musicSeek.value / 100) * globalAudio.duration;
+        }
+    });
+
+    /* 导入本地音乐文件 */
+    const musicFileInput = document.getElementById("music-file-input");
+    document.getElementById("btn-music-import").addEventListener("click", () => {
+        musicFileInput.click();
+    });
+
+    musicFileInput.addEventListener("change", e => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const startIdx = playlist.length;
+        files.forEach(file => {
+            const cleanName = file.name.replace(/\.[^/.]+$/, "");
+            const objUrl = URL.createObjectURL(file);
+            playlist.push({
+                title: cleanName,
+                sub: "本地导入 · 单曲循环",
+                url: objUrl
+            });
+        });
+        loadTrack(startIdx, true);
+        showToast(`已导入 ${files.length} 首音乐`);
+        musicFileInput.value = "";
+    });
+
+    /* ================= 单页备忘录系统（会话级记忆） ================= */
+    let savedNoteContent = "";
+
+    const notesTextarea = document.getElementById("notes-textarea");
+    const notesCounterBox = document.getElementById("notes-counter-box");
+
+    applyZoneRect(document.getElementById("btn-notes-back"), NOTES_ZONES_CONFIG.back_btn);
+    applyZoneRect(document.getElementById("btn-notes-save"), NOTES_ZONES_CONFIG.save_btn);
+    applyZoneRect(document.getElementById("notes-input-wrap"), NOTES_ZONES_CONFIG.note_input_area);
+    applyZoneRect(notesCounterBox, NOTES_ZONES_CONFIG.char_counter);
+    applyZoneRect(document.getElementById("notes-reminder-box"), NOTES_ZONES_CONFIG.reminder_text);
+
+    function updateNotesCounter() {
+        const len = notesTextarea.value.length;
+        notesCounterBox.textContent = `${len} / 120`;
+    }
+
+    notesTextarea.addEventListener("input", () => {
+        if (notesTextarea.value.length > 120) {
+            notesTextarea.value = notesTextarea.value.slice(0, 120);
+        }
+        updateNotesCounter();
+    });
+
+    document.getElementById("btn-notes-save").addEventListener("click", () => {
+        savedNoteContent = notesTextarea.value;
+        showToast("备忘录已保存");
+    });
+
+    document.getElementById("btn-notes-back").addEventListener("click", () => {
+        notesTextarea.value = savedNoteContent;
+        updateNotesCounter();
+        switchPhoneScreen("home");
     });
 
     function showToast(msg) {
@@ -618,7 +1275,7 @@
         t.textContent = msg;
         t.classList.add("show");
         clearTimeout(t._timer);
-        t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+        t._timer = setTimeout(() => t.classList.remove("show"), 2400);
     }
 </script>
 
