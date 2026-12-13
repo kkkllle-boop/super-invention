@@ -296,7 +296,7 @@
             to { transform: rotate(360deg); }
         }
 
-        /* 临时主页面占位（后续接入真实主界面后在 CONFIG.nextPageUrl 填写相对路径） */
+        /* 临时主页面占位 */
         #hub-placeholder {
             position: absolute;
             inset: 0;
@@ -365,8 +365,7 @@
     // ===== 1. 文件与跳转配置 =====
     const CONFIG = {
         storageKey: 'heinrich_intro_seen_v4',
-        // 主页面准备好后填写路径，例如 '../hub/index.html'
-        nextPageUrl: '',
+        nextPageUrl: 'https://kkkllle-boop.github.io/super-invention/start/',
         audio: {
             bgm: './bgm_ambience.mp3',            // 首次点击后直接循环播放的背景音
             voKnowMeQ: './vo_know_me_q.mp3',      // 黑幕：you know me?
