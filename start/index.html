@@ -31,13 +31,44 @@
             background: url("./bg_cloud_sea.jpg") center center / cover no-repeat;
         }
 
+        /* 左上角返回引言按钮 */
+        #back-intro-btn {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 45;
+            padding: 7px 14px;
+            border-radius: 8px;
+            background: rgba(12, 22, 36, 0.72);
+            border: 1px solid rgba(255, 253, 246, 0.35);
+            color: #fffdf6;
+            font-size: 13px;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: background 0.2s ease, transform 0.12s ease;
+        }
+
+        #back-intro-btn:hover {
+            background: rgba(20, 36, 58, 0.88);
+        }
+
+        #back-intro-btn:active {
+            transform: scale(0.96);
+        }
+
         /* 1. 后景云层：放在标题后方（z-index: 8），压低到房子顶部附近，绝不遮挡标题 */
         .bg-cloud {
             position: absolute;
             z-index: 8;
             pointer-events: none;
+            opacity: 0;
+            will-change: transform, opacity;
+            transition: opacity 0.45s ease;
+        }
+
+        .bg-cloud.ready {
             opacity: 0.88;
-            will-change: transform;
         }
 
         .bg-cloud img {
@@ -137,6 +168,12 @@
             transform: translateX(-50%) scale(1.15);
             z-index: 20;
             cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.45s ease;
+        }
+
+        #house-anchor.ready {
+            opacity: 1;
         }
 
         #house-tilt-wrap {
@@ -214,7 +251,13 @@
             position: absolute;
             z-index: 26;
             cursor: pointer;
-            will-change: transform;
+            opacity: 0;
+            will-change: transform, opacity;
+            transition: opacity 0.45s ease;
+        }
+
+        .fg-cloud.ready {
+            opacity: 1;
         }
 
         #fg-cloud-1 {
@@ -319,6 +362,9 @@
 <body>
 
 <div id="stage">
+    <!-- 左上角返回引言 -->
+    <button id="back-intro-btn" type="button">返回引言</button>
+
     <!-- 1. 后景云层（在标题后方，绝不遮挡标题） -->
     <div id="bg-cloud-1" class="bg-cloud">
         <img src="./cloud_a.png" alt="" />
@@ -370,7 +416,8 @@
 </div>
 
 <script>
-    const NEXT_PAGE_URL = '';
+    const NEXT_PAGE_URL = "https://kkkllle-boop.github.io/super-invention/hub/";
+    const INTRO_PAGE_URL = "https://kkkllle-boop.github.io/super-invention/intro/";
 
     const titleLayer = document.getElementById('title-layer');
     const titleBounceWrap = document.getElementById('title-bounce-wrap');
@@ -379,7 +426,10 @@
     const doorHit = document.getElementById('door-hit');
     const enterTip = document.getElementById('enter-tip');
     const nextOverlay = document.getElementById('next-overlay');
+    const backIntroBtn = document.getElementById('back-intro-btn');
 
+    const bgCloud1 = document.getElementById('bg-cloud-1');
+    const bgCloud2 = document.getElementById('bg-cloud-2');
     const fgCloud1 = document.getElementById('fg-cloud-1');
     const fgCloud2 = document.getElementById('fg-cloud-2');
     const fgCloudMotion1 = document.getElementById('fg-cloud-motion-1');
@@ -387,6 +437,68 @@
 
     let titleUnlocked = false;
     let audioCtx = null;
+
+    /* ================= 图片预热与平滑显形 ================= */
+    function warmUpImages(urls = []) {
+        return Promise.all(
+            urls.filter(Boolean).map(src => new Promise(resolve => {
+                const img = new Image();
+                img.decoding = "async";
+                img.onload = () => {
+                    if (img.decode) {
+                        img.decode().catch(() => {}).finally(() => resolve({ src, ok: true }));
+                    } else {
+                        resolve({ src, ok: true });
+                    }
+                };
+                img.onerror = () => resolve({ src, ok: false });
+                img.src = src;
+            }))
+        );
+    }
+
+    function revealCurrentStageAssets() {
+        [bgCloud1, bgCloud2, houseAnchor, fgCloud1, fgCloud2].forEach(el => {
+            el.classList.add("ready");
+        });
+    }
+
+    function warmupNextModules() {
+        const nextAssets = [
+            "../hub/room.jpg",
+            "../hub/doll.png",
+            "../hub/crystal.png",
+            "../hub/phone.png"
+        ];
+        if ("requestIdleCallback" in window) {
+            requestIdleCallback(() => warmUpImages(nextAssets), { timeout: 1500 });
+        } else {
+            setTimeout(() => warmUpImages(nextAssets), 400);
+        }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        const currentAssets = [
+            "./bg_cloud_sea.jpg",
+            "./cloud_a.png",
+            "./cloud_b.png",
+            "./house_asset.png",
+            "./title_hello_heinrich.png"
+        ];
+        warmUpImages(currentAssets).finally(() => {
+            revealCurrentStageAssets();
+            warmupNextModules();
+        });
+        setTimeout(revealCurrentStageAssets, 1200);
+    });
+
+    /* ================= 导航与音效 ================= */
+    backIntroBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (INTRO_PAGE_URL) {
+            window.location.href = INTRO_PAGE_URL;
+        }
+    });
 
     function getAudioCtx() {
         if (!audioCtx) {
@@ -459,6 +571,8 @@
     function enterGame() {
         if (!titleUnlocked) return;
         playDoorTone();
+        // 点击开门后立刻再触发一次下一站关键图预热
+        warmUpImages(["../hub/room.jpg", "../hub/doll.png"]);
         setTimeout(() => {
             if (NEXT_PAGE_URL) {
                 window.location.href = NEXT_PAGE_URL;
